@@ -1,12 +1,16 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 import Link from 'next/link';
+import SunMoonMorphIcon from '@/components/atoms/SunMoonMorphIcon';
 import {
   Shield, Plus, X, Eye, EyeOff, Key, Trash2, Save,
   Lock, ArrowLeft, AlertTriangle,
 } from 'lucide-react';
+import { VaultPageSkeleton } from '@/components/atoms/Skeleton';
+import HoldToConfirmButton from '@/components/atoms/HoldToConfirmButton';
 
 interface VaultEntry {
   _id: string;
@@ -28,6 +32,7 @@ const inputStyle: React.CSSProperties = {
 
 function VaultContent() {
   const { user, token, loading } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [vaultEntries, setVaultEntries] = useState<VaultEntry[]>([]);
   const [projects, setProjects] = useState<{ _id: string; title: string }[]>([]);
   const [loadingData, setLoadingData] = useState(true);
@@ -132,20 +137,12 @@ function VaultContent() {
   }
 
   async function handleDelete(projectId: string) {
-    if (!confirm('Delete this vault entry? All stored secrets will be lost!')) return;
     await fetch(`/api/vault/${projectId}`, { method: 'DELETE', headers });
     fetchVault();
   }
 
   if (loading || loadingData) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-base)' }}>
-        <div style={{ textAlign: 'center' }}>
-          <Shield size={40} color="var(--accent-primary)" style={{ marginBottom: '1rem', opacity: 0.5 }} />
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Unlocking vault...</p>
-        </div>
-      </div>
-    );
+    return <VaultPageSkeleton />;
   }
 
   if (!user) {
@@ -185,7 +182,27 @@ function VaultContent() {
             </div>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>AES-encrypted secrets for internal use only — never exposed publicly.</p>
           </div>
-          <button id="add-vault-btn" onClick={() => { setShowModal(true); setError(''); }} style={{
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              aria-pressed={theme === 'dark'}
+              title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
+              style={{
+                width: '40px',
+                height: '40px',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <SunMoonMorphIcon theme={theme} size={18} />
+            </button>
+            <button id="add-vault-btn" onClick={() => { setShowModal(true); setError(''); }} style={{
             display: 'flex', alignItems: 'center', gap: '8px',
             padding: '10px 20px', borderRadius: '10px', border: 'none',
             background: 'linear-gradient(135deg, #ef4444, #dc2626)',
@@ -193,7 +210,8 @@ function VaultContent() {
             boxShadow: '0 0 20px rgba(239,68,68,0.3)',
           }}>
             <Plus size={16} /> Store Secrets
-          </button>
+            </button>
+          </div>
         </div>
 
         {/* Warning banner */}
@@ -244,39 +262,45 @@ function VaultContent() {
                         {isRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
                         {isRevealed ? 'Hide' : 'Reveal'}
                       </button>
-                      <button
-                        onClick={() => handleDelete(typeof entry.project_id === 'object' ? entry.project_id._id : entry.project_id)}
-                        style={{ width: '32px', height: '32px', borderRadius: '8px', border: 'none', background: 'rgba(239,68,68,0.1)', color: '#fca5a5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      <HoldToConfirmButton
+                        variant="icon"
+                        size={32}
+                        duration={1100}
+                        title="Hold to delete vault entry"
+                        ariaLabel="Hold to delete vault entry"
+                        onConfirm={() => handleDelete(typeof entry.project_id === 'object' ? entry.project_id._id : entry.project_id)}
+                        bg="rgba(239,68,68,0.1)"
+                        borderColor="rgba(239,68,68,0.3)"
+                        color="#fca5a5"
+                        icon={<Trash2 size={13} />}
+                      />
                     </div>
                   </div>
 
                   {isRevealed && dec ? (
-                    <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(239,68,68,0.15)' }}>
+                    <div style={{ padding: '12px', borderRadius: '2px', background: 'var(--bg-elevated)', border: '1px solid rgba(236,23,15,0.22)' }}>
                       {Array.isArray(dec.data) ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                           {dec.data.map((cred: any, i: number) => (
-                            <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(100px, 1fr) minmax(150px, 1.5fr) minmax(150px, 1.5fr)', gap: '12px', padding: '10px', background: 'rgba(255,255,255,0.03)', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.05)', fontFamily: 'JetBrains Mono, monospace', fontSize: '0.82rem' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Process</span><span style={{ color: '#f472b6', wordBreak: 'break-all' }}>{cred.process || '—'}</span></div>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Email/Username</span><span style={{ color: '#a78bfa', wordBreak: 'break-all' }}>{cred.email || '—'}</span></div>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Password</span><span style={{ color: '#6ee7b7', wordBreak: 'break-all' }}>{cred.password || '—'}</span></div>
+                            <div key={i} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px', padding: '10px', background: 'var(--bg-surface)', borderRadius: '2px', border: '1px solid var(--border-subtle)', fontFamily: 'JetBrains Mono, monospace', fontSize: '0.82rem' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Process</span><span style={{ color: '#EC170F', wordBreak: 'break-all' }}>{cred.process || '—'}</span></div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Email/Username</span><span style={{ color: '#0B3B9B', wordBreak: 'break-all' }}>{cred.email || '—'}</span></div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Password</span><span style={{ color: '#10b981', wordBreak: 'break-all' }}>{cred.password || '—'}</span></div>
                             </div>
                           ))}
                         </div>
                       ) : (
                         Object.entries(dec.data).map(([k, v]) => (
-                          <div key={k} style={{ display: 'flex', gap: '12px', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.04)', fontFamily: 'JetBrains Mono, monospace', fontSize: '0.82rem' }}>
-                            <span style={{ color: '#f472b6', minWidth: '140px', flexShrink: 0 }}>{k}</span>
-                            <span style={{ color: '#a78bfa', wordBreak: 'break-all' }}>=</span>
-                            <span style={{ color: '#6ee7b7', wordBreak: 'break-all', flex: 1 }}>{v as string}</span>
+                          <div key={k} style={{ display: 'flex', gap: '12px', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)', fontFamily: 'JetBrains Mono, monospace', fontSize: '0.82rem' }}>
+                            <span style={{ color: '#EC170F', minWidth: '140px', flexShrink: 0 }}>{k}</span>
+                            <span style={{ color: 'var(--text-muted)' }}>=</span>
+                            <span style={{ color: '#10b981', wordBreak: 'break-all', flex: 1 }}>{v as string}</span>
                           </div>
                         ))
                       )}
                     </div>
                   ) : (
-                    <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(0,0,0,0.2)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ padding: '10px 12px', borderRadius: '2px', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <Lock size={12} color="var(--text-muted)" />
                       <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8rem', color: 'var(--text-muted)', letterSpacing: '0.3em' }}>•••••••••••••••••••••••••</span>
                     </div>

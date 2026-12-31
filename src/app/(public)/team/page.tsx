@@ -15,7 +15,8 @@ export const revalidate = 0;
 
 async function getTeamMembers() {
   try {
-    await connectToDatabase();
+    const conn = await connectToDatabase();
+    if (!conn) return [];
     const users = await User.find({
       name: { $nin: ['Tech Team', 'tech team'] },
       email: { $nin: ['techteam@gmail.com', 'techteam@team.dev'] }
@@ -64,8 +65,8 @@ export default async function TeamPage() {
             ))}
           </div>
         ) : (
-          <div style={{ textAlign: 'center', padding: '6rem 0', color: 'var(--text-muted)' }}>
-            <Users size={40} style={{ marginBottom: '1rem', opacity: 0.3 }} />
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '6rem 1rem', color: 'var(--text-muted)' }}>
+            <Users size={40} style={{ margin: '0 auto 1rem', opacity: 0.35 }} />
             <p style={{ fontFamily: 'JetBrains Mono, monospace' }}>NO TEAM MEMBERS FOUND</p>
           </div>
         )}

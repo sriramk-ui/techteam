@@ -1,7 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Mail, RefreshCw, Trash2, CheckCircle2, MessageSquare, DollarSign, Clock, Search, ExternalLink, AlertCircle, Sparkles } from 'lucide-react';
+import { Mail, RefreshCw, Trash2, CheckCircle2, Clock, Search, AlertCircle, Check } from 'lucide-react';
+import { InquiryListSkeleton } from '@/components/atoms/Skeleton';
+import HoldToConfirmButton from '@/components/atoms/HoldToConfirmButton';
+import { SelectionStackDock } from '@/components/molecules/SelectionStack';
+import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 
 interface InquiryItem {
   _id: string;
@@ -15,6 +20,8 @@ interface InquiryItem {
 }
 
 export default function AdminContactInquiriesPage() {
+  const { token } = useAuth();
+  const { showToast } = useToast();
   const [inquiries, setInquiries] = useState<InquiryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -25,12 +32,15 @@ export default function AdminContactInquiriesPage() {
   const [replyText, setReplyText] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
   const [replyNotice, setReplyNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   async function fetchInquiries() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/contact/inquiries');
+      const res = await fetch('/api/contact/inquiries', {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if (!res.ok) throw new Error('Failed to load inquiries');
       const data = await res.json();
       setInquiries(data.inquiries || []);
@@ -43,7 +53,7 @@ export default function AdminContactInquiriesPage() {
 
   useEffect(() => {
     fetchInquiries();
-  }, []);
+  }, [token]);
 
   function handleOpenReplyModal(item: InquiryItem) {
     setReplyModalItem(item);
@@ -61,7 +71,10 @@ export default function AdminContactInquiriesPage() {
     try {
       const res = await fetch('/api/contact/reply', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           inquiryId: replyModalItem._id,
           toEmail: replyModalItem.email,
@@ -96,29 +109,67 @@ export default function AdminContactInquiriesPage() {
     try {
       const res = await fetch(`/api/contact/inquiries/${id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ status: newStatus }),
       });
       if (res.ok) {
         setInquiries((prev) =>
           prev.map((item) => (item._id === id ? { ...item, status: newStatus } : item))
         );
+        showToast(`Marked as ${newStatus}.`, 'success');
+      } else {
+        showToast('Failed to update inquiry status.', 'error');
       }
     } catch (err) {
       console.error('Failed to update status:', err);
+      showToast('Network error updating status.', 'error');
     }
   }
 
   async function deleteInquiry(id: string) {
-    if (!confirm('Are you sure you want to delete this contact inquiry?')) return;
     try {
-      const res = await fetch(`/api/contact/inquiries/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/contact/inquiries/${id}`, {
+        method: 'DELETE',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if (res.ok) {
         setInquiries((prev) => prev.filter((item) => item._id !== id));
+        setSelectedIds((prev) => prev.filter((item) => item !== id));
+        showToast('Inquiry deleted.', 'success');
+      } else {
+        showToast('Failed to delete inquiry.', 'error');
       }
     } catch (err) {
       console.error('Failed to delete inquiry:', err);
+      showToast('Network error deleting inquiry.', 'error');
     }
+  }
+
+  async function handleBulkDelete() {
+    const results = await Promise.all(
+      selectedIds.map((id) =>
+        fetch(`/api/contact/inquiries/${id}`, {
+          method: 'DELETE',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        })
+      )
+    );
+    const failed = results.filter((r) => !r.ok).length;
+    setInquiries((prev) => prev.filter((item) => !selectedIds.includes(item._id)));
+    setSelectedIds([]);
+    showToast(
+      failed === 0
+        ? `Deleted ${results.length} inquiry(s).`
+        : `Deleted ${results.length - failed}, ${failed} failed.`,
+      failed === 0 ? 'success' : 'error'
+    );
+  }
+
+  function toggleStackSelect(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   }
 
   const filteredInquiries = inquiries.filter((item) => {
@@ -197,7 +248,7 @@ export default function AdminContactInquiriesPage() {
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.25rem' }}>{inquiries.length}</div>
         </div>
 
-        <div style={{ padding: '1.25rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid Boolean(countNew) ? "#EC170F" : "var(--border-subtle)"' }}>
+        <div style={{ padding: '1.25rem', borderRadius: '12px', background: 'var(--bg-surface)', border: `1px solid ${countNew > 0 ? '#EC170F' : 'var(--border-subtle)'}` }}>
           <span style={{ fontSize: '0.75rem', color: '#EC170F', fontWeight: 700, textTransform: 'uppercase' }}>New / Unread</span>
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#EC170F', marginTop: '0.25rem' }}>{countNew}</div>
         </div>
@@ -241,7 +292,7 @@ export default function AdminContactInquiriesPage() {
         </div>
 
         {/* Search */}
-        <div style={{ position: 'relative', width: '280px' }}>
+        <div style={{ position: 'relative', width: 'min(100%, 280px)' }}>
           <Search size={14} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
           <input
             type="text"
@@ -271,10 +322,7 @@ export default function AdminContactInquiriesPage() {
 
       {/* Inquiries List */}
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '4rem 0', color: 'var(--text-muted)' }}>
-          <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 1rem' }} />
-          <p>Loading contact notifications...</p>
-        </div>
+        <InquiryListSkeleton count={4} />
       ) : filteredInquiries.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '4rem 0', border: '1px dashed var(--border-subtle)', borderRadius: '12px', background: 'var(--bg-surface)' }}>
           <Mail size={36} style={{ color: 'var(--text-muted)', opacity: 0.5, marginBottom: '1rem' }} />
@@ -294,6 +342,7 @@ export default function AdminContactInquiriesPage() {
               minute: '2-digit',
             });
 
+            const isSelected = selectedIds.includes(item._id);
             return (
               <div
                 key={item._id}
@@ -301,8 +350,12 @@ export default function AdminContactInquiriesPage() {
                   padding: '1.5rem',
                   borderRadius: '12px',
                   background: 'var(--bg-surface)',
-                  border: `1px solid ${item.status === 'new' ? '#EC170F' : 'var(--border-subtle)'}`,
-                  boxShadow: item.status === 'new' ? '0 0 15px rgba(236,23,15,0.08)' : 'none',
+                  border: `1px solid ${isSelected || item.status === 'new' ? '#EC170F' : 'var(--border-subtle)'}`,
+                  boxShadow: isSelected
+                    ? '0 0 0 1px rgba(236,23,15,0.4), 0 12px 28px rgba(236,23,15,0.12)'
+                    : item.status === 'new'
+                      ? '0 0 15px rgba(236,23,15,0.08)'
+                      : 'none',
                   transition: 'all 0.2s',
                 }}
               >
@@ -310,6 +363,27 @@ export default function AdminContactInquiriesPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <button
+                        type="button"
+                        onClick={() => toggleStackSelect(item._id)}
+                        title={isSelected ? 'Remove from selection stack' : 'Add to selection stack'}
+                        aria-label={isSelected ? 'Remove from selection stack' : 'Add to selection stack'}
+                        style={{
+                          width: '22px',
+                          height: '22px',
+                          borderRadius: '5px',
+                          border: `1.5px solid ${isSelected ? '#EC170F' : 'var(--border-subtle)'}`,
+                          background: isSelected ? '#EC170F' : 'transparent',
+                          color: '#FFFFFF',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {isSelected && <Check size={12} />}
+                      </button>
                       <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                         {item.name}
                       </h3>
@@ -458,23 +532,17 @@ export default function AdminContactInquiriesPage() {
                       <Mail size={13} /> Reply via Brevo
                     </button>
 
-                    <button
-                      onClick={() => deleteInquiry(item._id)}
-                      style={{
-                        padding: '6px 10px',
-                        borderRadius: '6px',
-                        background: 'rgba(239,68,68,0.1)',
-                        border: '1px solid rgba(239,68,68,0.25)',
-                        color: '#fca5a5',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                      title="Delete Inquiry"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <HoldToConfirmButton
+                      variant="icon"
+                      size={32}
+                      title="Hold to delete inquiry"
+                      ariaLabel={`Hold to delete inquiry from ${item.name}`}
+                      onConfirm={() => deleteInquiry(item._id)}
+                      bg="rgba(239,68,68,0.1)"
+                      borderColor="rgba(239,68,68,0.3)"
+                      color="#fca5a5"
+                      icon={<Trash2 size={14} />}
+                    />
                   </div>
                 </div>
               </div>
@@ -657,6 +725,23 @@ export default function AdminContactInquiriesPage() {
           </div>
         </div>
       )}
+
+      <SelectionStackDock
+        items={selectedIds
+          .map((id) => inquiries.find((item) => item._id === id))
+          .filter(Boolean)
+          .map((item) => ({
+            id: item!._id,
+            title: item!.name,
+            subtitle: `${item!.service} · ${item!.status}`,
+            accent: item!.status === 'new' ? '#EC170F' : item!.status === 'replied' ? '#10b981' : '#8b5cf6',
+          }))}
+        onRemove={toggleStackSelect}
+        onClear={() => setSelectedIds([])}
+        onBulkDelete={handleBulkDelete}
+        deleteLabel="Hold to Delete"
+        unitLabel="inquiries"
+      />
     </div>
   );
 }

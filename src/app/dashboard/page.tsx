@@ -5,8 +5,9 @@ import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import {
   FolderGit2, Calendar, Users, TrendingUp, CheckCircle,
-  Clock, Loader2, ArrowRight, Shield, Plus,
+  Loader2, ArrowRight, Shield, Plus,
 } from 'lucide-react';
+import { DashboardOverviewSkeleton, SkeletonBlock } from '@/components/atoms/Skeleton';
 
 interface DashStats {
   totalProjects: number;
@@ -82,12 +83,12 @@ export default function DashboardPage() {
   }, [token]);
 
   const statCards = stats ? [
-    { label: 'Total Projects', value: stats.totalProjects, icon: FolderGit2, color: '#8b5cf6', link: '/dashboard/projects' },
+    { label: 'Total Projects', value: stats.totalProjects, icon: FolderGit2, color: '#EC170F', link: '/dashboard/projects' },
     { label: 'Active Now', value: stats.activeProjects, icon: Loader2, color: '#10b981', link: '/dashboard/projects' },
-    { label: 'Completed', value: stats.completedProjects, icon: CheckCircle, color: '#06b6d4', link: '/dashboard/projects' },
-    { label: 'Team Size', value: stats.totalMembers, icon: Users, color: '#f59e0b', link: '/dashboard/members' },
-    { label: 'Events', value: stats.totalEvents, icon: Calendar, color: '#f472b6', link: '/dashboard/events' },
-    { label: 'Public Projects', value: stats.publicProjects, icon: TrendingUp, color: '#a78bfa', link: '/projects' },
+    { label: 'Completed', value: stats.completedProjects, icon: CheckCircle, color: '#0B3B9B', link: '/dashboard/projects' },
+    { label: 'Team Size', value: stats.totalMembers, icon: Users, color: '#EC170F', link: '/dashboard/members' },
+    { label: 'Events', value: stats.totalEvents, icon: Calendar, color: '#0B3B9B', link: '/dashboard/events' },
+    { label: 'Public Projects', value: stats.publicProjects, icon: TrendingUp, color: '#10b981', link: '/projects' },
   ] : [];
 
   const statusColor = { Planning: '#f59e0b', Active: '#10b981', Completed: '#06b6d4', Other: '#a09db0' };
@@ -96,22 +97,19 @@ export default function DashboardPage() {
     <div style={{ padding: '2rem', maxWidth: '1200px' }}>
       {/* Header */}
       <div style={{ marginBottom: '2rem' }}>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '0.25rem' }}>
-          {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+        <p className="editorial-metadata" style={{ color: '#EC170F', marginBottom: '0.35rem' }}>
+          TEAMOS // {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase()}
         </p>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-          Welcome back, <span className="gradient-text-purple">{user?.name?.split(' ')[0]}</span> 👋
+        <h1 className="editorial-display-heading" style={{ fontSize: 'clamp(1.8rem, 3.5vw, 2.6rem)', color: 'var(--text-primary)' }}>
+          WELCOME BACK, <span style={{ color: '#EC170F' }}>{user?.name?.split(' ')[0]?.toUpperCase()}.</span>
         </h1>
       </div>
 
       {/* Stats grid */}
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} style={{ height: '110px', borderRadius: 'var(--radius-lg)', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', animation: 'pulse 1.5s ease-in-out infinite' }} />
-          ))}
-        </div>
+        <DashboardOverviewSkeleton />
       ) : (
+        <>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
           {statCards.map(({ label, value, icon: Icon, color, link }) => (
             <Link key={label} href={link} style={{ textDecoration: 'none' }}>
@@ -134,9 +132,8 @@ export default function DashboardPage() {
             </Link>
           ))}
         </div>
-      )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '1.5rem' }}>
+      <div className="dashboard-grid-split">
         {/* Main Column */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* Recent Projects */}
@@ -148,7 +145,9 @@ export default function DashboardPage() {
               </Link>
             </div>
             {loading ? (
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Loading...</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {Array.from({ length: 3 }).map((_, i) => <SkeletonBlock key={i} height={42} radius={8} />)}
+              </div>
             ) : recentProjects.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 {recentProjects.map((proj) => (
@@ -161,8 +160,8 @@ export default function DashboardPage() {
                         <p style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{proj.title}</p>
                         <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>{proj.progress}%</span>
                       </div>
-                      <div style={{ height: '4px', borderRadius: '4px', background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${proj.progress}%`, background: 'linear-gradient(90deg, #8b5cf6, #06b6d4)', borderRadius: '4px' }} />
+                      <div style={{ height: '4px', borderRadius: '2px', background: 'var(--bg-chip)', overflow: 'hidden' }}>
+                        <div style={{ height: '100%', width: `${proj.progress}%`, background: 'linear-gradient(90deg, #EC170F, #0B3B9B)', borderRadius: '2px' }} />
                       </div>
                     </div>
                     <span style={{
@@ -194,19 +193,21 @@ export default function DashboardPage() {
               </Link>
             </div>
             {loading ? (
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Loading...</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+                {Array.from({ length: 2 }).map((_, i) => <SkeletonBlock key={i} height={66} radius={12} />)}
+              </div>
             ) : upcomingEvents.length > 0 ? (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
                 {upcomingEvents.map((ev) => (
                   <div key={ev._id} style={{
-                    padding: '12px 16px', borderRadius: '12px', background: 'rgba(255,255,255,0.03)',
+                    padding: '12px 16px', borderRadius: '2px', background: 'var(--bg-elevated)',
                     border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: '12px'
                   }}>
                     <div style={{
-                      width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(244,114,182,0.1)',
+                      width: '42px', height: '42px', borderRadius: '2px', background: 'var(--accent-primary-soft)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
                     }}>
-                      <Calendar size={18} color="#f472b6" />
+                      <Calendar size={18} color="#EC170F" />
                     </div>
                     <div style={{ overflow: 'hidden' }}>
                       <p style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.name}</p>
@@ -230,22 +231,23 @@ export default function DashboardPage() {
             <h2 style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-primary)', marginBottom: '1.25rem' }}>Quick Actions</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {[
-                { label: 'New Project', href: '/dashboard/projects', icon: Plus, color: '#8b5cf6' },
-                { label: 'Add Event', href: '/dashboard/events', icon: Calendar, color: '#f59e0b' },
-                { label: 'Open Vault', href: '/vault', icon: Shield, color: '#ef4444' },
-                { label: 'Edit Profile', href: '/dashboard/profile', icon: Users, color: '#06b6d4' },
+                { label: 'New Project', href: '/dashboard/projects', icon: Plus, color: '#EC170F' },
+                { label: 'Add Event', href: '/dashboard/events', icon: Calendar, color: '#0B3B9B' },
+                { label: 'Open Vault', href: '/vault', icon: Shield, color: '#EC170F' },
+                { label: 'Edit Profile', href: '/dashboard/profile', icon: Users, color: '#0B3B9B' },
               ].map(({ label, href, icon: Icon, color }) => (
                 <Link key={label} href={href} style={{
                   display: 'flex', alignItems: 'center', gap: '12px',
-                  padding: '12px 14px', borderRadius: '12px',
+                  padding: '12px 14px', borderRadius: '2px',
                   textDecoration: 'none',
-                  background: 'rgba(255,255,255,0.03)',
+                  background: 'var(--bg-elevated)',
                   border: '1px solid var(--border-subtle)',
-                  color: 'var(--text-secondary)', fontSize: '0.875rem', fontWeight: 600,
+                  color: 'var(--text-primary)', fontSize: '0.82rem', fontFamily: 'JetBrains Mono, monospace', fontWeight: 700,
+                  textTransform: 'uppercase', letterSpacing: '0.04em',
                   transition: 'all 0.2s',
                 }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = `${color}12`; e.currentTarget.style.color = color; e.currentTarget.style.borderColor = `${color}40`; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.03)'; e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border-subtle)'; }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = `${color}18`; e.currentTarget.style.color = color; e.currentTarget.style.borderColor = color; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--bg-elevated)'; e.currentTarget.style.color = 'var(--text-primary)'; e.currentTarget.style.borderColor = 'var(--border-subtle)'; }}
                 >
                   <Icon size={16} style={{ color }} /> {label}
                 </Link>
@@ -255,17 +257,21 @@ export default function DashboardPage() {
 
           {/* Tips / Info */}
           <div style={{ 
-            padding: '1.5rem', borderRadius: 'var(--radius-lg)', 
-            background: 'linear-gradient(135deg, rgba(139,92,246,0.1), rgba(6,182,212,0.1))',
-            border: '1px solid rgba(139,92,246,0.2)'
+            padding: '1.5rem', borderRadius: '2px', 
+            background: 'var(--accent-blue-soft)',
+            border: '1px solid rgba(11,59,155,0.3)'
           }}>
-            <h3 style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--text-primary)', marginBottom: '0.5rem' }}>Team Pro Tip 🚀</h3>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              Use the **Project Vault** to securely share API keys and environment secrets with the assigned team members.
+            <h3 style={{ fontWeight: 800, fontSize: '0.82rem', fontFamily: 'JetBrains Mono, monospace', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+              Vault Tip
+            </h3>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              Use the <strong>Project Vault</strong> to securely store AES-256 encrypted API keys and credentials with assigned team members.
             </p>
           </div>
         </div>
       </div>
+      </>
+      )}
 
       <style>{`@keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.8; } }`}</style>
     </div>

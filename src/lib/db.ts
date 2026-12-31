@@ -4,17 +4,22 @@ import dns from 'dns';
 // Override system DNS with Google's public DNS to fix Atlas SRV resolution
 try {
   dns.setServers(['8.8.8.8', '8.8.4.4']);
-} catch (e) {
+} catch {
   // Ignore DNS override error
 }
 
-// @ts-ignore
-let cached = global.mongoose;
-
-if (!cached) {
-  // @ts-ignore
-  cached = global.mongoose = { conn: null, promise: null };
+interface MongooseCache {
+  conn: Mongoose | null;
+  promise: Promise<Mongoose> | null;
 }
+
+const globalForMongoose = globalThis as typeof globalThis & {
+  mongoose?: MongooseCache;
+};
+
+const cached: MongooseCache =
+  globalForMongoose.mongoose ??
+  (globalForMongoose.mongoose = { conn: null, promise: null });
 
 async function connectToDatabase(): Promise<Mongoose | null> {
   const uri = process.env.MONGODB_URI;

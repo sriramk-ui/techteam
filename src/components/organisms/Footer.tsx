@@ -3,19 +3,52 @@
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { GithubIcon, LinkedinIcon, InstagramIcon } from '@/components/atoms/icons';
+import LiquidMagneticButton from '@/components/atoms/LiquidMagneticButton';
 
 export default function Footer() {
   return (
     <footer
       id="contact"
       style={{
+        position: 'relative',
+        overflow: 'hidden',
         background: 'var(--bg-base)',
         borderTop: '1px solid var(--border-subtle)',
-        padding: '5rem 2rem 3rem',
+        padding: '5rem clamp(1.25rem, 3vw, 2rem) 3rem',
         marginTop: 'auto',
       }}
     >
-      <div style={{ maxWidth: '1320px', margin: '0 auto' }}>
+      {/* Atmospheric bottom liquid lighting */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left: '10%',
+          bottom: '-180px',
+          width: '480px',
+          height: '360px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(236,23,15,0.2) 0%, transparent 72%)',
+          filter: 'blur(90px)',
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          right: '6%',
+          bottom: '-160px',
+          width: '520px',
+          height: '360px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(11,59,155,0.24) 0%, transparent 72%)',
+          filter: 'blur(100px)',
+          pointerEvents: 'none',
+        }}
+      />
+
+      <div style={{ maxWidth: '1320px', margin: '0 auto', position: 'relative', zIndex: 1 }}>
         
         {/* Massive Editorial Header */}
         <div style={{ marginBottom: '4rem' }}>
@@ -35,18 +68,18 @@ export default function Footer() {
           </h2>
 
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <Link
+            <LiquidMagneticButton
               href="/contact"
+              variant="primary"
               onClick={() => {
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new CustomEvent('open-quote-modal'));
                 }
               }}
-              className="editorial-btn-primary"
             >
               <span>GET IN TOUCH / START A PROJECT</span>
               <ArrowUpRight size={16} />
-            </Link>
+            </LiquidMagneticButton>
           </div>
         </div>
 
@@ -83,7 +116,8 @@ export default function Footer() {
               { label: '03 EXPERTISE', href: '/#expertise' },
               { label: '04 EVENTS', href: '/events' },
               { label: '05 ABOUT', href: '/#about' },
-              { label: '06 CONTACT', href: '/contact' },
+              { label: '06 TIMELINE', href: '/#milestones' },
+              { label: '07 CONTACT', href: '/contact' },
             ].map((link) => (
               <Link
                 key={link.label}

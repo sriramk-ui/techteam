@@ -3,7 +3,7 @@ import { Code2 } from 'lucide-react';
 import Link from 'next/link';
 import ProjectList from '@/components/organisms/ProjectList';
 import { Project } from '@/models/Project';
-import { User } from '@/models/User';
+import '@/models/User';
 import connectToDatabase from '@/lib/db';
 
 export const metadata: Metadata = {
@@ -16,7 +16,8 @@ export const revalidate = 0;
 
 async function getPublicProjects() {
   try {
-    await connectToDatabase();
+    const conn = await connectToDatabase();
+    if (!conn) return [];
     const projects = await Project.find({ visibility: 'public' })
       .populate('assignedMembers', 'name')
       .sort({ createdAt: -1 })
@@ -61,8 +62,8 @@ export default async function ProjectsPage() {
         {projects.length > 0 ? (
           <ProjectList initialProjects={projects} />
         ) : (
-          <div style={{ textAlign: 'center', padding: '6rem 0', color: 'var(--text-muted)' }}>
-            <Code2 size={40} style={{ marginBottom: '1rem', opacity: 0.3 }} />
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '6rem 1rem', color: 'var(--text-muted)' }}>
+            <Code2 size={40} style={{ margin: '0 auto 1rem', opacity: 0.35 }} />
             <p style={{ marginBottom: '1.5rem', fontFamily: 'JetBrains Mono, monospace' }}>NO PUBLIC PROJECTS YET</p>
             <Link href="/team" className="editorial-btn-secondary">MEET THE TEAM →</Link>
           </div>

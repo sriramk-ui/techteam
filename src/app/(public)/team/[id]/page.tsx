@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Mail, ArrowLeft, ExternalLink, Code2, Globe, Server, CheckCircle, ChevronRight, ArrowUpRight } from 'lucide-react';
+import { Mail, ArrowLeft, Code2, ArrowUpRight } from 'lucide-react';
 import { GithubIcon, LinkedinIcon, InstagramIcon } from '@/components/atoms/icons';
 import ProjectCard from '@/components/molecules/ProjectCard';
 import { User } from '@/models/User';
@@ -14,7 +14,8 @@ export const revalidate = 0;
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   try {
-    await connectToDatabase();
+    const conn = await connectToDatabase();
+    if (!conn) return { title: 'Developer Profile | Tech Team Studio' };
     const user = await User.findById(id).select('name role').lean();
     if (!user) return { title: 'Member Not Found | Tech Team Studio' };
     return {
@@ -28,7 +29,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 async function getMemberData(id: string) {
   try {
-    await connectToDatabase();
+    const conn = await connectToDatabase();
+    if (!conn) return null;
     const user = await User.findById(id).select('-password').lean();
     if (!user) return null;
 
@@ -67,44 +69,46 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-base)', color: 'var(--text-primary)', position: 'relative' }}>
       
-      {/* Top Header Navigation */}
-      <header
+      {/* Top Breadcrumb Bar (sits cleanly beneath the fixed global Navbar) */}
+      <div
         style={{
-          padding: '1.25rem 2rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
           borderBottom: '1px solid var(--border-subtle)',
           background: 'var(--bg-surface)',
-          backdropFilter: 'blur(16px)',
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+        <div
+          style={{
+            maxWidth: '1320px',
+            margin: '0 auto',
+            padding: '0.9rem 2rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1rem',
+            flexWrap: 'wrap',
+          }}
+        >
           <Link
             href="/team"
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
               color: 'var(--text-secondary)',
               textDecoration: 'none',
               fontFamily: 'JetBrains Mono, monospace',
-              fontSize: '0.8rem',
+              fontSize: '0.78rem',
               fontWeight: 700,
             }}
             className="editorial-link-hover"
           >
-            <ArrowLeft size={16} /> BACK TO TEAM
+            <ArrowLeft size={15} /> BACK TO TEAM
           </Link>
           <span style={{ color: 'var(--border-subtle)' }}>|</span>
           <span className="editorial-metadata" style={{ color: '#EC170F' }}>
             ENGINEER SPEC // {member.name.toUpperCase()}
           </span>
         </div>
-      </header>
+      </div>
 
       {/* Hero Section */}
       <section style={{ maxWidth: '1320px', margin: '0 auto', padding: '6rem 2rem 4rem' }}>
@@ -235,48 +239,44 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
             ))}
           </div>
         ) : (
-          <div style={{ textAlign: 'center', padding: '5rem 0', color: 'var(--text-muted)' }}>
-            <Code2 size={40} style={{ marginBottom: '1rem', opacity: 0.3 }} />
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '5rem 1rem', color: 'var(--text-muted)' }}>
+            <Code2 size={40} style={{ margin: '0 auto 1rem', opacity: 0.35 }} />
             <p style={{ fontFamily: 'JetBrains Mono, monospace' }}>NO PUBLIC PROJECTS ASSIGNED YET.</p>
           </div>
         )}
       </section>
 
-      {/* Contact Footer */}
-      <footer style={{ padding: '4rem 2rem', borderTop: '1px solid var(--border-subtle)', textAlign: 'center' }}>
+      {/* Engineer Direct Social Strip (global Footer renders beneath) */}
+      <section style={{ padding: '3rem 2rem', borderTop: '1px solid var(--border-subtle)', textAlign: 'center', background: 'var(--bg-surface)' }}>
         <div style={{ maxWidth: '600px', margin: '0 auto' }}>
-          <h3 className="editorial-display-heading" style={{ fontSize: '1.8rem', marginBottom: '1.5rem' }}>
+          <h3 className="editorial-display-heading" style={{ fontSize: '1.6rem', marginBottom: '1.25rem' }}>
             CONNECT WITH {member.name.toUpperCase()}
           </h3>
 
-          <div style={{ display: 'flex', gap: '1.5rem', justifyContent: 'center', marginBottom: '2rem' }}>
+          <div style={{ display: 'flex', gap: '1.5rem', justifyContent: 'center' }}>
             {socialLinks.github && (
-              <a href={socialLinks.github} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-primary)' }}>
+              <a href={socialLinks.github} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-primary)' }} aria-label="GitHub">
                 <GithubIcon size={20} />
               </a>
             )}
             {socialLinks.linkedin && (
-              <a href={socialLinks.linkedin} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-primary)' }}>
+              <a href={socialLinks.linkedin} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-primary)' }} aria-label="LinkedIn">
                 <LinkedinIcon size={20} />
               </a>
             )}
             {socialLinks.instagram && (
-              <a href={socialLinks.instagram} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-primary)' }}>
+              <a href={socialLinks.instagram} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-primary)' }} aria-label="Instagram">
                 <InstagramIcon size={20} />
               </a>
             )}
             {socialLinks.gmail && (
-              <a href={`mailto:${socialLinks.gmail}`} style={{ color: 'var(--text-primary)' }}>
+              <a href={`mailto:${socialLinks.gmail}`} style={{ color: 'var(--text-primary)' }} aria-label="Email">
                 <Mail size={20} />
               </a>
             )}
           </div>
-
-          <span className="editorial-metadata">
-            © {new Date().getFullYear()} TECH TEAM STUDIO • {member.name.toUpperCase()}
-          </span>
         </div>
-      </footer>
+      </section>
     </div>
   );
 }

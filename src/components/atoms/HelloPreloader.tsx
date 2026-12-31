@@ -13,19 +13,31 @@ const GREETINGS = [
 ];
 
 export default function HelloPreloader() {
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [stage, setStage] = useState<'counter' | 'greeting' | 'exiting' | 'complete'>('counter');
+  const [stage, setStage] = useState<'counter' | 'greeting' | 'exiting' | 'complete'>('complete');
   const [greetingIndex, setGreetingIndex] = useState(0);
 
   // SVG Curve dimensions
   const [dimension, setDimension] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
-    // Set screen dimensions for SVG curve wipe
-    setDimension({
-      width: window.innerWidth || 1200,
-      height: window.innerHeight || 800,
+    try {
+      if (sessionStorage.getItem('tts-preloader-seen') === '1') {
+        return;
+      }
+      sessionStorage.setItem('tts-preloader-seen', '1');
+    } catch {
+      // Ignore storage access errors
+    }
+
+    const raf = requestAnimationFrame(() => {
+      setIsLoading(true);
+      setStage('counter');
+      setDimension({
+        width: window.innerWidth || 1200,
+        height: window.innerHeight || 800,
+      });
     });
 
     const handleResize = () => {
@@ -44,6 +56,7 @@ export default function HelloPreloader() {
     }, 3500);
 
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener('resize', handleResize);
       clearTimeout(safetyTimer);
     };

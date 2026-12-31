@@ -1,44 +1,75 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
+import LiquidMagneticButton from '@/components/atoms/LiquidMagneticButton';
 
 export default function LiquidTextHero() {
   const [isHovered, setIsHovered] = useState(false);
   const [displacementScale, setDisplacementScale] = useState(0);
   const [baseFreq, setBaseFreq] = useState(0.012);
+  const scaleRef = useRef(0);
+  const freqRef = useRef(0.012);
   const requestRef = useRef<number | null>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const prefersReducedMotion = useReducedMotion();
 
-  // Animate liquid wave distortion on hover
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const headlineY = useTransform(scrollYProgress, [0, 1], [0, 80]);
+  const headlineOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0.15]);
+  const prismLeftY = useTransform(scrollYProgress, [0, 1], [0, -70]);
+  const prismRightY = useTransform(scrollYProgress, [0, 1], [0, 95]);
+
+  // Animate liquid wave distortion smoothly using refs so it never stalls mid-decay
   useEffect(() => {
-    let targetScale = isHovered ? 45 : 0;
-    let targetFreq = isHovered ? 0.035 : 0.012;
+    if (prefersReducedMotion) {
+      scaleRef.current = 0;
+      freqRef.current = 0.012;
+      return;
+    }
+
+    const targetScale = isHovered ? 42 : 0;
+    const targetFreq = isHovered ? 0.032 : 0.012;
 
     const animate = () => {
-      setDisplacementScale((prev) => {
-        const diff = targetScale - prev;
-        return Math.abs(diff) < 0.2 ? targetScale : prev + diff * 0.12;
-      });
+      const sDiff = targetScale - scaleRef.current;
+      const fDiff = targetFreq - freqRef.current;
 
-      setBaseFreq((prev) => {
-        const diff = targetFreq - prev;
-        return Math.abs(diff) < 0.0005 ? targetFreq : prev + diff * 0.12;
-      });
+      const nextScale = Math.abs(sDiff) < 0.35 ? targetScale : scaleRef.current + sDiff * 0.14;
+      const nextFreq = Math.abs(fDiff) < 0.0005 ? targetFreq : freqRef.current + fDiff * 0.14;
 
-      if (Math.abs(targetScale - displacementScale) > 0.1 || isHovered) {
+      scaleRef.current = nextScale;
+      freqRef.current = nextFreq;
+      setDisplacementScale(nextScale);
+      setBaseFreq(nextFreq);
+
+      if (nextScale !== targetScale || nextFreq !== targetFreq) {
         requestRef.current = requestAnimationFrame(animate);
+      } else {
+        requestRef.current = null;
       }
     };
 
+    if (requestRef.current) cancelAnimationFrame(requestRef.current);
     requestRef.current = requestAnimationFrame(animate);
+
     return () => {
-      if (requestRef.current) cancelAnimationFrame(requestRef.current);
+      if (requestRef.current) {
+        cancelAnimationFrame(requestRef.current);
+        requestRef.current = null;
+      }
     };
-  }, [isHovered, displacementScale]);
+  }, [isHovered, prefersReducedMotion]);
 
   return (
-    <section className="relative w-full min-h-[calc(100vh-68px)] bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors duration-300 flex flex-col justify-between overflow-hidden px-4 sm:px-8 pt-8 pb-6 sm:pt-12 sm:pb-8 select-none">
+    <section
+      ref={heroRef}
+      className="relative w-full min-h-[calc(100vh-68px)] bg-transparent text-[var(--text-primary)] transition-colors duration-300 flex flex-col justify-between overflow-hidden px-4 sm:px-8 pt-8 pb-6 sm:pt-12 sm:pb-8 select-none"
+    >
       
       {/* SVG Liquid Distortion Filter Definition */}
       <svg className="absolute w-0 h-0 pointer-events-none" aria-hidden="true">
@@ -67,6 +98,31 @@ export default function LiquidTextHero() {
         <div className="absolute top-[40%] right-[5%] w-[600px] h-[600px] rounded-full bg-[#0B3B9B]/20 blur-[160px]" />
         <div className="absolute -bottom-[10%] left-[30%] w-[450px] h-[450px] rounded-full bg-[#EC170F]/10 blur-[120px]" />
         
+        {/* Floating translucent liquid-glass prism accents in scroll parallax */}
+        <motion.div
+          aria-hidden="true"
+          className="hidden md:block absolute top-[18%] left-[7%] w-28 h-28 rounded-3xl pointer-events-none"
+          style={{
+            y: prefersReducedMotion ? 0 : prismLeftY,
+            rotate: 22,
+            border: '1px solid rgba(236, 23, 15, 0.22)',
+            background: 'linear-gradient(135deg, rgba(236,23,15,0.08), rgba(255,255,255,0.02))',
+            backdropFilter: 'blur(8px)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18)',
+          }}
+        />
+        <motion.div
+          aria-hidden="true"
+          className="hidden md:block absolute bottom-[22%] right-[8%] w-36 h-36 rounded-full pointer-events-none"
+          style={{
+            y: prefersReducedMotion ? 0 : prismRightY,
+            border: '1px solid rgba(11, 59, 155, 0.28)',
+            background: 'radial-gradient(circle at 30% 30%, rgba(11,59,155,0.16), rgba(11,59,155,0.03) 70%)',
+            backdropFilter: 'blur(10px)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.16)',
+          }}
+        />
+        
         {/* Subtle Background Grid Overlay */}
         <div 
           className="absolute inset-0 opacity-[0.04] dark:opacity-[0.03]"
@@ -77,8 +133,8 @@ export default function LiquidTextHero() {
         />
       </div>
 
-      {/* Top Tagline Pill - Positioned Exactly Halfway In Between Navbar & Headline */}
-      <div className="relative z-10 w-full flex justify-center pt-12 sm:pt-16 pb-8 sm:pb-12">
+      {/* Top Tagline Pill - Positioned Comfortably Below Navbar */}
+      <div className="relative z-10 w-full flex justify-center pt-8 sm:pt-12 pb-6 sm:pb-8">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -95,7 +151,7 @@ export default function LiquidTextHero() {
       {/* Main Center Headline Container */}
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center py-2 sm:py-4 w-full">
         
-        {/* Giant Ultra-Tall Condensed Headline */}
+        {/* Giant Ultra-Tall Condensed Headline with Scroll Depth Parallax */}
         <motion.div
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -103,6 +159,10 @@ export default function LiquidTextHero() {
           className="relative cursor-pointer group"
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
+          style={{
+            y: prefersReducedMotion ? 0 : headlineY,
+            opacity: prefersReducedMotion ? 1 : headlineOpacity,
+          }}
         >
           <h1
             className="font-condensed text-[9.5vw] sm:text-[10.5vw] md:text-[11.5vw] leading-[0.84] tracking-[0.02em] font-extrabold uppercase transition-all duration-300 drop-shadow-[0_10px_30px_rgba(0,0,0,0.15)] dark:drop-shadow-[0_15px_40px_rgba(0,0,0,0.8)]"
@@ -112,10 +172,10 @@ export default function LiquidTextHero() {
               transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
           >
-            <span className="text-transparent bg-clip-text bg-gradient-to-b from-[var(--text-primary)] via-[var(--text-secondary)] to-slate-400">
+            <span className="metallic-text">
               CREATIVE
             </span>{' '}
-            <span className="text-[#EC170F] drop-shadow-[0_0_25px_rgba(236,23,15,0.4)]">
+            <span className="text-[#EC170F] drop-shadow-[0_0_28px_rgba(236,23,15,0.48)]">
               ENGINEERING
             </span>
             <br />
@@ -124,39 +184,58 @@ export default function LiquidTextHero() {
             </span>
           </h1>
 
-          {/* Subtitle banner */}
-          <div className="mt-4 sm:mt-6 flex items-center justify-center gap-3">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#0B3B9B]" />
-            <span className="font-mono text-xs sm:text-sm text-[var(--text-secondary)] tracking-widest uppercase">
-              Student-Driven Studio • Build • Compete • Deliver
+          {/* Subtitle banner (prevents orphan trailing bullet on narrow phones) */}
+          <div className="mt-4 sm:mt-6 flex items-center justify-center gap-2 sm:gap-3 px-2 flex-wrap">
+            <span className="hidden sm:inline-block w-2 h-2 rounded-full bg-[#0B3B9B] shrink-0" />
+            <span className="font-mono text-[10.5px] sm:text-sm text-[var(--text-secondary)] tracking-wider sm:tracking-widest uppercase">
+              Student-Driven Studio
             </span>
-            <span className="w-2.5 h-2.5 rounded-full bg-[#EC170F]" />
+            <span className="text-[#EC170F] hidden sm:inline" aria-hidden="true">•</span>
+            <span className="font-mono text-[10.5px] sm:text-sm text-[var(--text-secondary)] tracking-wider sm:tracking-widest uppercase whitespace-nowrap">
+              Build • Compete • Deliver
+            </span>
+            <span className="hidden sm:inline-block w-2 h-2 rounded-full bg-[#EC170F] shrink-0" />
           </div>
+
+          {/* Hero Primary & Secondary Liquid Magnetic CTAs */}
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-8 sm:mt-10 flex items-center justify-center gap-3 sm:gap-4 flex-wrap"
+          >
+            <LiquidMagneticButton
+              href="/projects"
+              variant="primary"
+              style={{ padding: '13px 26px', fontSize: '0.78rem' }}
+            >
+              <span>EXPLORE WORK</span>
+              <span aria-hidden="true">→</span>
+            </LiquidMagneticButton>
+            <LiquidMagneticButton
+              onClick={() => window.dispatchEvent(new CustomEvent('open-quote-modal'))}
+              variant="secondary"
+              style={{ padding: '13px 26px', fontSize: '0.78rem', background: 'var(--bg-surface)' }}
+            >
+              <span>START A PROJECT</span>
+            </LiquidMagneticButton>
+          </motion.div>
         </motion.div>
       </div>
 
-      {/* Bottom Row: Metadata Tags & Rotating Stamp Badge */}
-      <div className="relative z-10 w-full flex flex-col md:flex-row items-center justify-between gap-6 pt-6 border-t border-[var(--border-subtle)]">
+      {/* Bottom Row: Copyright, Centered Stamp Badge, Metadata Tags */}
+      <div className="relative z-10 w-full max-w-[1320px] mx-auto grid grid-cols-1 md:grid-cols-3 items-center gap-5 pt-6 pb-4 border-t border-[var(--border-subtle)]">
         
         {/* Left: Location & Copyright */}
-        <div className="flex items-center gap-4 text-xs font-mono text-[var(--text-secondary)]">
+        <div className="flex items-center gap-3 text-[11px] sm:text-xs font-mono text-[var(--text-secondary)] whitespace-nowrap flex-wrap justify-center md:justify-start order-2 md:order-1">
           <span>© 2026 TECH TEAM</span>
           <span className="w-1 h-1 rounded-full bg-[var(--border-default)]" />
           <span className="text-[var(--text-primary)]">WE BUILD • WE COMPETE • WE DELIVER</span>
         </div>
 
-        {/* Center: Minimal Pill Badges */}
-        <div className="flex items-center gap-4 text-xs font-mono tracking-widest uppercase text-[var(--text-secondary)]">
-          <span className="hover:text-[#EC170F] transition-colors cursor-pointer">VISUALS</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-[#EC170F]" />
-          <span className="hover:text-[#EC170F] transition-colors cursor-pointer">CODE</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-[#0B3B9B]" />
-          <span className="hover:text-[#EC170F] transition-colors cursor-pointer">EXPERIENCE</span>
-        </div>
-
-        {/* Right: Rotating Circular Stamp Badge */}
-        <div className="relative flex items-center justify-center">
-          <Link href="/projects" className="group relative block w-24 h-24 sm:w-28 sm:h-28">
+        {/* Center: Rotating Circular Stamp Badge */}
+        <div className="relative flex items-center justify-center shrink-0 order-1 md:order-2">
+          <Link href="/projects" className="group relative block w-24 h-24 sm:w-28 sm:h-28" aria-label="Scroll to explore projects">
             {/* Spinning Text SVG */}
             <motion.svg
               className="w-full h-full text-[var(--text-primary)] group-hover:text-[#EC170F] transition-colors"
@@ -166,12 +245,12 @@ export default function LiquidTextHero() {
             >
               <path
                 id="stampCirclePath"
-                d="M 50, 50 m -37, 0 a 37,37 0 1,1 74,0 a 37,37 0 1,1 -74,0"
+                d="M 50, 50 m -38, 0 a 38,38 0 1,1 76,0 a 38,38 0 1,1 -76,0"
                 fill="none"
               />
-              <text className="text-[10.5px] font-mono font-bold tracking-widest uppercase fill-current">
-                <textPath xlinkHref="#stampCirclePath">
-                  SCROLL TO EXPLORE • WORK WITH US •
+              <text className="text-[8.8px] font-mono font-bold tracking-[0.14em] uppercase fill-current">
+                <textPath xlinkHref="#stampCirclePath" textLength="232">
+                  EXPLORE WORK • TECH TEAM STUDIO •
                 </textPath>
               </text>
             </motion.svg>
@@ -185,6 +264,15 @@ export default function LiquidTextHero() {
               </div>
             </div>
           </Link>
+        </div>
+
+        {/* Right: Minimal Pill Badges */}
+        <div className="flex items-center justify-center md:justify-end gap-3 sm:gap-4 text-[11px] sm:text-xs font-mono tracking-widest uppercase text-[var(--text-secondary)] order-3">
+          <span className="hover:text-[#EC170F] transition-colors cursor-pointer">VISUALS</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-[#EC170F]" />
+          <span className="hover:text-[#EC170F] transition-colors cursor-pointer">CODE</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-[#0B3B9B]" />
+          <span className="hover:text-[#EC170F] transition-colors cursor-pointer">EXPERIENCE</span>
         </div>
 
       </div>

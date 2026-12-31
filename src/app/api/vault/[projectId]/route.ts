@@ -9,7 +9,7 @@ const VAULT_SECRET = process.env.VAULT_SECRET || 'vault-secret-32-chars-long-key
 const IV_LENGTH = 16;
 
 function getVaultKey(): Buffer {
-  let key = Buffer.from(VAULT_SECRET, 'utf8');
+  const key = Buffer.from(VAULT_SECRET, 'utf8');
   if (key.length >= 32) return key.slice(0, 32);
   const padded = Buffer.alloc(32);
   key.copy(padded);

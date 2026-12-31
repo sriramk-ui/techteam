@@ -4,14 +4,14 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { 
   User, Mail, Save, Lock, Loader2, CheckCircle, AlertCircle, 
-  Camera, ExternalLink, Globe, Shield
+  Camera, Globe, Shield
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GithubIcon, LinkedinIcon, InstagramIcon } from '@/components/atoms/icons';
 
 const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '14px 16px', borderRadius: '12px',
-  background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.1)',
+  width: '100%', padding: '12px 14px', borderRadius: '2px',
+  background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)',
   color: 'var(--text-primary)', fontSize: '0.9rem', outline: 'none',
   fontFamily: 'inherit', transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
 };
@@ -174,18 +174,19 @@ export default function ProfilePage() {
       transition={{ duration: 0.5 }}
       style={{ padding: '3rem 1.5rem', maxWidth: '900px', margin: '0 auto' }}
     >
-      <div style={{ marginBottom: '3.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+      <div style={{ marginBottom: '2.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ fontSize: '2.5rem', fontWeight: 900, color: 'var(--text-primary)', marginBottom: '0.75rem', letterSpacing: '-0.04em', background: 'linear-gradient(to right, white, #94a3b8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-            Profile Settings
+          <span className="editorial-section-number" style={{ display: 'block', marginBottom: '0.4rem' }}>TEAMOS // IDENTITY</span>
+          <h1 className="editorial-display-heading" style={{ fontSize: 'clamp(2rem, 4.5vw, 3rem)', color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+            PROFILE <span style={{ color: '#EC170F' }}>SETTINGS.</span>
           </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '1rem', fontWeight: 500 }}>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
             Manage your digital identity and secure your team access.
           </p>
         </div>
         {user?.role === 'ADMIN' && (
-          <div style={{ padding: '8px 16px', borderRadius: '100px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.2)', color: '#fca5a5', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8rem', fontWeight: 700 }}>
-            <Shield size={14} /> ADMINISTRATOR
+          <div style={{ padding: '6px 14px', borderRadius: '2px', background: 'var(--accent-primary-soft)', border: '1px solid #EC170F', color: '#EC170F', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.72rem', fontFamily: 'JetBrains Mono, monospace', fontWeight: 700 }}>
+            <Shield size={13} /> ADMINISTRATOR
           </div>
         )}
       </div>
@@ -213,12 +214,12 @@ export default function ProfilePage() {
 
       <div style={{ display: 'grid', gap: '2.5rem' }}>
         {/* Personal Info */}
-        <section className="glass-strong" style={{ padding: '2.5rem', borderRadius: '24px', border: '1px solid rgba(255,255,255,0.05)', background: 'rgba(255,255,255,0.01)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '2.5rem' }}>
-            <div style={{ padding: '10px', borderRadius: '12px', background: 'rgba(139, 92, 246, 0.1)', color: 'var(--accent-primary)' }}>
-              <User size={22} />
+        <section style={{ padding: 'clamp(1.5rem, 3vw, 2.5rem)', borderRadius: '2px', border: '1px solid var(--border-subtle)', background: 'var(--bg-card)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '2rem' }}>
+            <div style={{ padding: '10px', borderRadius: '2px', background: 'var(--accent-primary-soft)', color: '#EC170F' }}>
+              <User size={20} />
             </div>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>Personal Information</h2>
+            <h2 className="editorial-display-heading" style={{ fontSize: '1.35rem', color: 'var(--text-primary)' }}>Personal Information</h2>
           </div>
           
           <form onSubmit={handleProfileUpdate} style={{ display: 'grid', gap: '2rem' }}>
@@ -232,7 +233,7 @@ export default function ProfilePage() {
                   {formData.profilePic ? (
                     <img src={formData.profilePic} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
-                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.1)' }}>
+                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
                       <User size={48} />
                     </div>
                   )}
@@ -282,9 +283,9 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <div style={{ height: '1px', background: 'rgba(255,255,255,0.05)', margin: '0.5rem 0' }}></div>
+            <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '0.5rem 0' }}></div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '2rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.75rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                 <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '-0.5rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Globe size={16} /> Connection Profiles
@@ -358,20 +359,14 @@ export default function ProfilePage() {
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.5rem' }}>
               <motion.button 
-                whileHover={{ scale: 1.02 }}
+                whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.98 }}
                 type="submit"
                 disabled={loading}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '10px',
-                  padding: '14px 28px', borderRadius: '14px', border: 'none',
-                  background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)',
-                  color: 'white', fontSize: '0.95rem', fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer',
-                  boxShadow: '0 10px 20px -5px rgba(139,92,246,0.3)',
-                  transition: 'all 0.2s',
-                }}
+                className="editorial-btn-primary"
+                style={{ opacity: loading ? 0.65 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}
               >
-                {loading ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />}
+                {loading ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                 Update Master Profile
               </motion.button>
             </div>
@@ -379,7 +374,7 @@ export default function ProfilePage() {
         </section>
 
         {/* Security / Password */}
-        <section className="glass-strong" style={{ padding: '2.5rem', borderRadius: '24px', border: '1px solid rgba(255,255,255,0.05)', background: 'rgba(255,255,255,0.01)' }}>
+        <section style={{ padding: 'clamp(1.5rem, 3vw, 2.5rem)', borderRadius: '2px', border: '1px solid var(--border-subtle)', background: 'var(--bg-card)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '2rem' }}>
             <div style={{ padding: '10px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.1)', color: '#f87171' }}>
               <Lock size={22} />

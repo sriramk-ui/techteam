@@ -65,8 +65,13 @@ export default function LatestProjectsShowcase({
           <p className="header-desc">
             A selection of live projects built across full stack development, REST APIs, and production deployments.
           </p>
-          <Link href="/projects" className="view-all-btn">
-            VIEW ALL PROJECTS ({totalCount > 0 ? totalCount : projects.length}) <ArrowRight size={16} />
+          <Link
+            href="/projects"
+            className="view-all-btn"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}
+          >
+            <span>VIEW ALL PROJECTS ({totalCount > 0 ? totalCount : projects.length})</span>
+            <ArrowRight size={16} style={{ flexShrink: 0 }} />
           </Link>
         </div>
       </div>
@@ -185,8 +190,8 @@ export default function LatestProjectsShowcase({
           })}
         </div>
       ) : (
-        <div className="showcase-empty-state">
-          <Code2 size={42} style={{ opacity: 0.3, marginBottom: '1rem' }} />
+        <div className="showcase-empty-state" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <Code2 size={42} style={{ opacity: 0.35, margin: '0 auto 1rem' }} />
           <p>No projects found in this category.</p>
         </div>
       )}
@@ -257,6 +262,7 @@ export default function LatestProjectsShowcase({
           font-weight: 800;
           text-decoration: none;
           font-family: 'JetBrains Mono', monospace;
+          white-space: nowrap;
           transition: transform 0.2s ease;
         }
 
@@ -332,7 +338,22 @@ export default function LatestProjectsShowcase({
         .zhanx-showcase-card:hover {
           transform: translateY(-6px);
           border-color: #EC170F;
-          box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25);
+          box-shadow: 0 28px 70px rgba(0, 0, 0, 0.35), 0 0 34px rgba(236, 23, 15, 0.16);
+        }
+
+        .zhanx-showcase-card::after {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.14) 50%, transparent 75%);
+          transform: translateX(-115%);
+          transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+          pointer-events: none;
+          z-index: 2;
+        }
+
+        .zhanx-showcase-card:hover::after {
+          transform: translateX(115%);
         }
 
         .zhanx-card-bg {

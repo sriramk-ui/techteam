@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, Users, Shield, Link2, ArrowUpRight, Lock, Eye } from 'lucide-react';
+import { Shield, Link2, ArrowUpRight, Layers, Check } from 'lucide-react';
 import { GithubIcon } from '@/components/atoms/icons';
 
 interface ProjectCardProps {
@@ -24,6 +24,9 @@ interface ProjectCardProps {
   showVisibility?: boolean;
   onVaultClick?: () => void;
   onCardClick?: (project: any) => void;
+  selectable?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: () => void;
 }
 
 const defaultCoverImages = [
@@ -60,6 +63,9 @@ export default function ProjectCard({
   showVisibility = false,
   onVaultClick,
   onCardClick,
+  selectable = false,
+  isSelected = false,
+  onToggleSelect,
 }: ProjectCardProps) {
   const rawCover = project.coverImage || project.image || project.projectUrl || project.demoUrl;
   const coverUrl = getProjectCoverSrc(rawCover) || defaultCoverImages[index % defaultCoverImages.length];
@@ -84,12 +90,13 @@ export default function ProjectCard({
       style={{
         width: '100%',
         background: 'var(--bg-card)',
-        border: '1px solid var(--border-subtle)',
+        border: `1px solid ${isSelected ? '#EC170F' : 'var(--border-subtle)'}`,
+        boxShadow: isSelected ? '0 0 0 1px rgba(236,23,15,0.45), 0 16px 40px rgba(236,23,15,0.14)' : 'none',
         borderRadius: '2px',
         overflow: 'hidden',
         cursor: 'pointer',
         marginBottom: '2rem',
-        transition: 'border-color 0.3s ease, transform 0.3s ease',
+        transition: 'border-color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease',
       }}
       className="editorial-project-card"
     >
@@ -224,6 +231,33 @@ export default function ProjectCard({
                 VIEW PROJECT <ArrowUpRight size={14} />
               </span>
 
+              {selectable && onToggleSelect && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleSelect();
+                  }}
+                  style={{
+                    background: isSelected ? '#EC170F' : 'transparent',
+                    border: `1px solid ${isSelected ? '#EC170F' : 'var(--border-subtle)'}`,
+                    color: isSelected ? '#FFFFFF' : 'var(--text-secondary)',
+                    fontFamily: 'JetBrains Mono, monospace',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    padding: '8px 12px',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    transition: 'all 0.2s ease',
+                  }}
+                >
+                  {isSelected ? <Check size={13} /> : <Layers size={13} />}
+                  <span>{isSelected ? 'STACKED' : 'STACK'}</span>
+                </button>
+              )}
+
               {onVaultClick && (
                 <button
                   onClick={(e) => {
@@ -281,6 +315,7 @@ export default function ProjectCard({
         .editorial-project-card:hover {
           border-color: #EC170F !important;
           transform: translateY(-4px);
+          box-shadow: 0 22px 54px rgba(0, 0, 0, 0.24), 0 0 28px rgba(236, 23, 15, 0.12) !important;
         }
         .editorial-project-card:hover .editorial-project-bg {
           transform: scale(1.03);

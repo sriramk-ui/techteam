@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, ArrowUpRight, Mail, Code2, Users, Rocket } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ChevronLeft, ChevronRight, ArrowUpRight, Mail } from 'lucide-react';
 import { GithubIcon, LinkedinIcon, InstagramIcon } from '@/components/atoms/icons';
 
 interface TeamCarouselProps {
@@ -30,6 +31,7 @@ const socialIcons = [
 
 export default function TeamCarousel({ members, autoPlayInterval = 4500 }: TeamCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const totalMembers = members.length;
@@ -47,7 +49,7 @@ export default function TeamCarousel({ members, autoPlayInterval = 4500 }: TeamC
   };
 
   useEffect(() => {
-    if (totalMembers <= 1) return;
+    if (totalMembers <= 1 || paused) return;
 
     timerRef.current = setInterval(() => {
       nextSlide();
@@ -56,7 +58,7 @@ export default function TeamCarousel({ members, autoPlayInterval = 4500 }: TeamC
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [currentIndex, totalMembers, autoPlayInterval]);
+  }, [currentIndex, totalMembers, autoPlayInterval, paused]);
 
   if (!members || members.length === 0) return null;
 
@@ -131,23 +133,43 @@ export default function TeamCarousel({ members, autoPlayInterval = 4500 }: TeamC
 
       {/* Main Banner Card */}
       <div
-        key={currentMember._id}
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        className="liquid-glass-pill"
         style={{
-          background: 'var(--bg-card)',
-          border: '1px solid #EC170F',
-          padding: '3rem 2.5rem',
+          border: '1px solid rgba(236, 23, 15, 0.45)',
+          borderRadius: '4px',
+          padding: 'clamp(1.75rem, 4vw, 3rem) clamp(1.25rem, 3.5vw, 2.5rem)',
           position: 'relative',
+          overflow: 'hidden',
         }}
-        className="animate-fade-in"
       >
-        <div
+        {/* Top liquid red-to-blue rim light */}
+        <span
+          aria-hidden="true"
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '3rem',
-            alignItems: 'center',
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: '2px',
+            background: 'linear-gradient(90deg, #EC170F, #0B3B9B)',
           }}
-        >
+        />
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentMember._id}
+            initial={{ opacity: 0, x: 18 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -18 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: '2.5rem',
+              alignItems: 'center',
+            }}
+          >
           {/* Photo Block */}
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             {currentMember.profilePic ? (
@@ -206,45 +228,9 @@ export default function TeamCarousel({ members, autoPlayInterval = 4500 }: TeamC
 
             {/* Feature Tags */}
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '2rem' }}>
-              <span
-                style={{
-                  fontFamily: 'JetBrains Mono, monospace',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  padding: '6px 14px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                FULL-STACK
-              </span>
-              <span
-                style={{
-                  fontFamily: 'JetBrains Mono, monospace',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  padding: '6px 14px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                SYSTEMS
-              </span>
-              <span
-                style={{
-                  fontFamily: 'JetBrains Mono, monospace',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  padding: '6px 14px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                AI INTEGRATION
-              </span>
+              <span className="editorial-chip">FULL-STACK</span>
+              <span className="editorial-chip">SYSTEMS</span>
+              <span className="editorial-chip">AI INTEGRATION</span>
             </div>
 
             {/* Social & CTA */}
@@ -277,7 +263,8 @@ export default function TeamCarousel({ members, autoPlayInterval = 4500 }: TeamC
               </div>
             </div>
           </div>
-        </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {/* Pagination Bar */}

@@ -2,7 +2,11 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { Plus, X, Calendar, Trophy, Trash2, Edit2, Save } from 'lucide-react';
+import { Plus, X, Calendar, Trophy, Trash2, Edit2, Save, Check } from 'lucide-react';
+import { EventGridSkeleton } from '@/components/atoms/Skeleton';
+import HoldToConfirmButton from '@/components/atoms/HoldToConfirmButton';
+import { SelectionStackDock, StackedMemberSelector } from '@/components/molecules/SelectionStack';
+import { useToast } from '@/context/ToastContext';
 
 interface Event {
   _id: string; name: string; type: string; date: string;
@@ -36,6 +40,7 @@ const typeColors: Record<string, string> = {
 
 export default function EventsManagerPage() {
   const { token, isAdmin } = useAuth();
+  const { showToast } = useToast();
   const [events, setEvents] = useState<Event[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,6 +49,7 @@ export default function EventsManagerPage() {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
@@ -93,15 +99,36 @@ export default function EventsManagerPage() {
       const data = await res.json();
       if (!res.ok) { setError(data.message || 'Error saving event'); return; }
       setShowModal(false);
+      showToast(editTarget ? 'Event updated.' : 'Event added.', 'success');
       fetchEvents();
     } catch { setError('Network error.'); }
     finally { setSaving(false); }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Delete this event?')) return;
-    await fetch(`/api/events/${id}`, { method: 'DELETE', headers });
+    const res = await fetch(`/api/events/${id}`, { method: 'DELETE', headers });
+    setSelectedIds((prev) => prev.filter((item) => item !== id));
+    showToast(res.ok ? 'Event deleted.' : 'Failed to delete event.', res.ok ? 'success' : 'error');
     fetchEvents();
+  }
+
+  async function handleBulkDelete() {
+    const results = await Promise.all(
+      selectedIds.map((id) => fetch(`/api/events/${id}`, { method: 'DELETE', headers }))
+    );
+    const failed = results.filter((r) => !r.ok).length;
+    setSelectedIds([]);
+    showToast(
+      failed === 0
+        ? `Deleted ${results.length} event(s).`
+        : `Deleted ${results.length - failed}, ${failed} failed.`,
+      failed === 0 ? 'success' : 'error'
+    );
+    fetchEvents();
+  }
+
+  function toggleStackSelect(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   }
 
   function toggleMember(id: string) {
@@ -121,44 +148,68 @@ export default function EventsManagerPage() {
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '2px' }}>{events.length} total events</p>
         </div>
         {isAdmin && (
-          <button id="create-event-btn" onClick={openCreate} style={{
-            display: 'flex', alignItems: 'center', gap: '8px',
-            padding: '10px 20px', borderRadius: '10px', border: 'none',
-            background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
-            color: 'white', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer',
-          }}>
-            <Plus size={16} /> Add Event
+          <button id="create-event-btn" onClick={openCreate} className="editorial-btn-primary" style={{ padding: '10px 20px', fontSize: '0.78rem' }}>
+            <Plus size={15} /> Add Event
           </button>
         )}
       </div>
 
       {loading ? (
-        <p style={{ color: 'var(--text-muted)' }}>Loading events...</p>
+        <EventGridSkeleton count={6} />
       ) : events.length > 0 ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1.25rem' }}>
           {events.map((ev) => {
             const color = typeColors[ev.type] || '#a09db0';
             const dateStr = new Date(ev.date).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
+            const isSelected = selectedIds.includes(ev._id);
             return (
-              <div key={ev._id} className="glow-border" style={{ background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', padding: '1.25rem', position: 'relative', transition: 'transform 0.2s' }}
+              <div key={ev._id} className="glow-border" style={{
+                background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', padding: '1.25rem', position: 'relative',
+                border: `1px solid ${isSelected ? '#EC170F' : 'var(--border-subtle)'}`,
+                boxShadow: isSelected ? '0 0 0 1px rgba(236,23,15,0.4), 0 12px 28px rgba(236,23,15,0.12)' : 'none',
+                transition: 'transform 0.2s, border-color 0.2s, box-shadow 0.2s',
+              }}
                 onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
                 onMouseLeave={e => e.currentTarget.style.transform = ''}
               >
                 {/* Admin controls */}
                 {isAdmin && (
-                  <div style={{ position: 'absolute', top: '10px', right: '10px', display: 'flex', gap: '5px' }}>
-                    <button onClick={() => openEdit(ev)} style={{ width: '26px', height: '26px', borderRadius: '6px', border: 'none', background: 'rgba(139,92,246,0.15)', color: '#a78bfa', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ position: 'absolute', top: '10px', right: '10px', display: 'flex', gap: '5px', zIndex: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => toggleStackSelect(ev._id)}
+                      title={isSelected ? 'Remove from selection stack' : 'Add to selection stack'}
+                      aria-label={isSelected ? 'Remove from selection stack' : 'Add to selection stack'}
+                      style={{
+                        width: '26px', height: '26px', borderRadius: '6px',
+                        border: `1px solid ${isSelected ? '#EC170F' : 'var(--border-subtle)'}`,
+                        background: isSelected ? '#EC170F' : 'transparent',
+                        color: isSelected ? '#FFFFFF' : 'var(--text-muted)',
+                        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      }}
+                    >
+                      {isSelected ? <Check size={12} /> : <span style={{ width: '9px', height: '9px', borderRadius: '2px', border: '1.5px solid currentColor' }} />}
+                    </button>
+                    <button onClick={() => openEdit(ev)} style={{ width: '26px', height: '26px', borderRadius: '6px', border: '1px solid rgba(139,92,246,0.3)', background: 'rgba(139,92,246,0.15)', color: '#a78bfa', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Edit event">
                       <Edit2 size={11} />
                     </button>
-                    <button onClick={() => handleDelete(ev._id)} style={{ width: '26px', height: '26px', borderRadius: '6px', border: 'none', background: 'rgba(239,68,68,0.12)', color: '#fca5a5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Trash2 size={11} />
-                    </button>
+                    <HoldToConfirmButton
+                      variant="icon"
+                      size={26}
+                      title="Hold to delete event"
+                      ariaLabel={`Hold to delete ${ev.name}`}
+                      onConfirm={() => handleDelete(ev._id)}
+                      bg="rgba(239,68,68,0.12)"
+                      borderColor="rgba(239,68,68,0.35)"
+                      color="#fca5a5"
+                      icon={<Trash2 size={11} />}
+                    />
                   </div>
                 )}
                 <span style={{ display: 'inline-block', padding: '2px 9px', borderRadius: '6px', fontSize: '0.7rem', fontWeight: 700, background: `${color}18`, color, border: `1px solid ${color}40`, marginBottom: '0.75rem' }}>
                   {ev.type}
                 </span>
-                <h3 style={{ fontWeight: 700, fontSize: '0.975rem', color: 'var(--text-primary)', marginBottom: '0.5rem', paddingRight: isAdmin ? '56px' : 0 }}>{ev.name}</h3>
+                <h3 style={{ fontWeight: 700, fontSize: '0.975rem', color: 'var(--text-primary)', marginBottom: '0.5rem', paddingRight: isAdmin ? '88px' : 0 }}>{ev.name}</h3>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '0.6rem' }}>
                   <Calendar size={11} /> {dateStr}
                 </p>
@@ -241,33 +292,22 @@ export default function EventsManagerPage() {
               {members.length > 0 && (
                 <div>
                   <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px' }}>Participants</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {members.map(m => {
-                      const selected = form.assignedMembers.includes(m._id);
-                      return (
-                        <button key={m._id} onClick={() => toggleMember(m._id)} style={{
-                          padding: '4px 12px', borderRadius: '20px', fontSize: '0.8rem', fontWeight: 500,
-                          border: `1px solid ${selected ? 'rgba(245,158,11,0.5)' : 'var(--border-subtle)'}`,
-                          background: selected ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.04)',
-                          color: selected ? '#fcd34d' : 'var(--text-muted)', cursor: 'pointer',
-                        }}>
-                          {m.name}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <StackedMemberSelector
+                    members={members}
+                    selectedIds={form.assignedMembers}
+                    onToggle={toggleMember}
+                    accent="#f59e0b"
+                  />
                 </div>
               )}
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
                 <button onClick={() => setShowModal(false)} style={{ padding: '10px 20px', borderRadius: '8px', border: '1px solid var(--border-default)', background: 'transparent', color: 'var(--text-secondary)', fontSize: '0.875rem', cursor: 'pointer' }}>
                   Cancel
                 </button>
-                <button onClick={handleSave} disabled={saving} style={{
-                  padding: '10px 20px', borderRadius: '8px', border: 'none',
-                  background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
-                  color: 'white', fontSize: '0.875rem', fontWeight: 700,
+                <button onClick={handleSave} disabled={saving} className="editorial-btn-primary" style={{
+                  padding: '10px 20px', fontSize: '0.78rem',
+                  opacity: saving ? 0.65 : 1,
                   cursor: saving ? 'not-allowed' : 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '6px',
                 }}>
                   <Save size={14} /> {saving ? 'Saving...' : 'Save Event'}
                 </button>
@@ -275,6 +315,25 @@ export default function EventsManagerPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {isAdmin && (
+        <SelectionStackDock
+          items={selectedIds
+            .map((id) => events.find((ev) => ev._id === id))
+            .filter(Boolean)
+            .map((ev) => ({
+              id: ev!._id,
+              title: ev!.name,
+              subtitle: `${ev!.type} · ${ev!.visibility}`,
+              accent: typeColors[ev!.type] || '#f59e0b',
+            }))}
+          onRemove={toggleStackSelect}
+          onClear={() => setSelectedIds([])}
+          onBulkDelete={handleBulkDelete}
+          deleteLabel="Hold to Delete"
+          unitLabel="events"
+        />
       )}
     </div>
   );

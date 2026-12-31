@@ -1,7 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
-import { X, ExternalLink, Link2, Users, Shield, CheckCircle, Clock, Loader, Sparkles, Layers, ArrowUpRight } from 'lucide-react';
+import { X, ExternalLink, Link2, Shield, CheckCircle, Clock, Loader, ArrowUpRight } from 'lucide-react';
 import { GithubIcon } from '@/components/atoms/icons';
 
 interface Member {
@@ -39,6 +40,15 @@ const statusConfig = {
 };
 
 export default function ProjectShowcaseModal({ project, onClose, onVaultClick }: ProjectShowcaseModalProps) {
+  useEffect(() => {
+    if (!project) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [project, onClose]);
+
   if (!project) return null;
 
   const status = statusConfig[project.status] || statusConfig.Active;
@@ -83,7 +93,9 @@ export default function ProjectShowcaseModal({ project, onClose, onVaultClick }:
       >
         {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Close project details"
           style={{
             position: 'absolute', top: '1.5rem', right: '1.5rem',
             background: 'transparent', border: '1px solid var(--border-subtle)',

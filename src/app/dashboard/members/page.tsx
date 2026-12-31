@@ -3,7 +3,11 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import MemberCard from '@/components/molecules/MemberCard';
-import { Users, UserPlus, X, Save, Trash2, Edit2 } from 'lucide-react';
+import { Users, UserPlus, X, Save, Trash2, Edit2, Check } from 'lucide-react';
+import { MemberGridSkeleton } from '@/components/atoms/Skeleton';
+import HoldToConfirmButton from '@/components/atoms/HoldToConfirmButton';
+import { SelectionStackDock } from '@/components/molecules/SelectionStack';
+import { useToast } from '@/context/ToastContext';
 
 interface Member {
   _id: string; name: string; email: string; role: 'ADMIN' | 'MEMBER'; profilePic?: string;
@@ -23,6 +27,7 @@ const inputStyle: React.CSSProperties = {
 
 export default function MembersManagerPage() {
   const { token, isAdmin } = useAuth();
+  const { showToast } = useToast();
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -31,6 +36,7 @@ export default function MembersManagerPage() {
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
@@ -89,15 +95,36 @@ export default function MembersManagerPage() {
       
       setShowModal(false);
       setForm(emptyForm);
+      showToast(editingMember ? 'Member updated.' : 'Member added.', 'success');
       fetchMembers();
     } catch { setError('Network error.'); }
     finally { setSaving(false); }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Remove this member?')) return;
-    await fetch(`/api/users/${id}`, { method: 'DELETE', headers });
+    const res = await fetch(`/api/users/${id}`, { method: 'DELETE', headers });
+    setSelectedIds((prev) => prev.filter((item) => item !== id));
+    showToast(res.ok ? 'Member removed.' : 'Failed to remove member.', res.ok ? 'success' : 'error');
     fetchMembers();
+  }
+
+  async function handleBulkDelete() {
+    const results = await Promise.all(
+      selectedIds.map((id) => fetch(`/api/users/${id}`, { method: 'DELETE', headers }))
+    );
+    const failed = results.filter((r) => !r.ok).length;
+    setSelectedIds([]);
+    showToast(
+      failed === 0
+        ? `Removed ${results.length} member(s).`
+        : `Removed ${results.length - failed}, ${failed} failed.`,
+      failed === 0 ? 'success' : 'error'
+    );
+    fetchMembers();
+  }
+
+  function toggleStackSelect(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   }
 
   return (
@@ -108,46 +135,62 @@ export default function MembersManagerPage() {
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '2px' }}>{members.length} members</p>
         </div>
         {isAdmin && (
-          <button id="add-member-btn" onClick={openCreate} style={{
-            display: 'flex', alignItems: 'center', gap: '8px',
-            padding: '10px 20px', borderRadius: '10px', border: 'none',
-            background: 'linear-gradient(135deg, #10b981, #06b6d4)',
-            color: 'white', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer',
-          }}>
-            <UserPlus size={16} /> Add Member
+          <button id="add-member-btn" onClick={openCreate} className="editorial-btn-primary" style={{ padding: '10px 20px', fontSize: '0.78rem' }}>
+            <UserPlus size={15} /> Add Member
           </button>
         )}
       </div>
 
       {loading ? (
-        <p style={{ color: 'var(--text-muted)' }}>Loading members...</p>
+        <MemberGridSkeleton count={6} />
       ) : members.length > 0 ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1.25rem' }}>
-          {members.map((m) => (
-            <div key={m._id} style={{ position: 'relative' }}>
-              <MemberCard member={m} />
-              {isAdmin && (
-                <div style={{ position: 'absolute', top: '10px', right: '10px', display: 'flex', gap: '4px' }}>
-                  <button onClick={() => openEdit(m)} style={{
-                    width: '26px', height: '26px', borderRadius: '6px',
-                    border: 'none', background: 'rgba(139,92,246,0.15)',
-                    color: '#a78bfa', cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <Edit2 size={11} />
-                  </button>
-                  <button onClick={() => handleDelete(m._id)} style={{
-                    width: '26px', height: '26px', borderRadius: '6px',
-                    border: 'none', background: 'rgba(239,68,68,0.15)',
-                    color: '#fca5a5', cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <Trash2 size={11} />
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
+          {members.map((m) => {
+            const isSelected = selectedIds.includes(m._id);
+            return (
+              <div key={m._id} style={{ position: 'relative', outline: isSelected ? '2px solid #EC170F' : 'none', outlineOffset: '2px' }}>
+                <MemberCard member={m} />
+                {isAdmin && (
+                  <div style={{ position: 'absolute', top: '10px', right: '10px', display: 'flex', gap: '4px', zIndex: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => toggleStackSelect(m._id)}
+                      title={isSelected ? 'Remove from selection stack' : 'Add to selection stack'}
+                      aria-label={isSelected ? 'Remove from selection stack' : 'Add to selection stack'}
+                      style={{
+                        width: '26px', height: '26px', borderRadius: '6px',
+                        border: `1px solid ${isSelected ? '#EC170F' : 'var(--border-subtle)'}`,
+                        background: isSelected ? '#EC170F' : 'rgba(7,6,14,0.75)',
+                        color: '#FFFFFF', cursor: 'pointer',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      }}
+                    >
+                      {isSelected ? <Check size={11} /> : <span style={{ width: '9px', height: '9px', borderRadius: '2px', border: '1.5px solid currentColor' }} />}
+                    </button>
+                    <button onClick={() => openEdit(m)} style={{
+                      width: '26px', height: '26px', borderRadius: '6px',
+                      border: '1px solid rgba(139,92,246,0.3)', background: 'rgba(139,92,246,0.2)',
+                      color: '#c4b5fd', cursor: 'pointer',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    }} title="Edit member">
+                      <Edit2 size={11} />
+                    </button>
+                    <HoldToConfirmButton
+                      variant="icon"
+                      size={26}
+                      title="Hold to remove member"
+                      ariaLabel={`Hold to remove ${m.name}`}
+                      onConfirm={() => handleDelete(m._id)}
+                      bg="rgba(239,68,68,0.18)"
+                      borderColor="rgba(239,68,68,0.4)"
+                      color="#fca5a5"
+                      icon={<Trash2 size={11} />}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div style={{ textAlign: 'center', padding: '5rem 0', color: 'var(--text-muted)' }}>
@@ -247,12 +290,10 @@ export default function MembersManagerPage() {
 
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
                 <button onClick={() => setShowModal(false)} style={{ padding: '10px 20px', borderRadius: '8px', border: '1px solid var(--border-default)', background: 'transparent', color: 'var(--text-secondary)', fontSize: '0.875rem', cursor: 'pointer' }}>Cancel</button>
-                <button onClick={handleSave} disabled={saving} style={{
-                  padding: '10px 20px', borderRadius: '8px', border: 'none',
-                  background: 'linear-gradient(135deg, #10b981, #06b6d4)',
-                  color: 'white', fontSize: '0.875rem', fontWeight: 700,
+                <button onClick={handleSave} disabled={saving} className="editorial-btn-primary" style={{
+                  padding: '10px 20px', fontSize: '0.78rem',
+                  opacity: saving ? 0.65 : 1,
                   cursor: saving ? 'not-allowed' : 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '6px',
                 }}>
                   <Save size={14} /> {saving ? 'Saving...' : editingMember ? 'Update Member' : 'Add Member'}
                 </button>
@@ -260,6 +301,25 @@ export default function MembersManagerPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {isAdmin && (
+        <SelectionStackDock
+          items={selectedIds
+            .map((id) => members.find((m) => m._id === id))
+            .filter(Boolean)
+            .map((m) => ({
+              id: m!._id,
+              title: m!.name,
+              subtitle: m!.role,
+              accent: m!.role === 'ADMIN' ? '#EC170F' : '#10b981',
+            }))}
+          onRemove={toggleStackSelect}
+          onClear={() => setSelectedIds([])}
+          onBulkDelete={handleBulkDelete}
+          deleteLabel="Hold to Remove"
+          unitLabel="members"
+        />
       )}
     </div>
   );

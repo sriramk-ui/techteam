@@ -1,20 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import {
-  ArrowUpRight, ArrowRight, Zap, Code2, Users, Trophy, ChevronRight,
-  Globe, Cpu, Layers, Smartphone, Sparkles, ChevronDown
-} from 'lucide-react';
+import { motion, AnimatePresence, useInView, useScroll, useTransform } from 'framer-motion';
+import { ArrowRight, Plus, Minus } from 'lucide-react';
 import LatestProjectsShowcase from '@/components/organisms/LatestProjectsShowcase';
 import LiquidTextHero from '@/components/organisms/LiquidTextHero';
 import TeamCarousel from '@/components/molecules/TeamCarousel';
-import MemberCard from '@/components/molecules/MemberCard';
 import EventCard from '@/components/molecules/EventCard';
 import QuoteModal from '@/components/molecules/QuoteModal';
 import ProjectShowcaseModal from '@/components/molecules/ProjectShowcaseModal';
 import AeroShards from '@/components/atoms/AeroShards';
 import TechStackTicker from '@/components/atoms/TechStackTicker';
+import LiquidAmbientField from '@/components/atoms/LiquidAmbientField';
 
 interface PortfolioProps {
   stats: {
@@ -27,13 +25,79 @@ interface PortfolioProps {
   recentEvents: Array<any>;
 }
 
+function AnimatedStat({
+  value,
+  suffix = '',
+  pad = false,
+  color,
+  label,
+}: {
+  value: number;
+  suffix?: string;
+  pad?: boolean;
+  color: string;
+  label: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { once: true, amount: 0.4 });
+  const [display, setDisplay] = useState(0);
+
+  useEffect(() => {
+    if (!inView || value <= 0) return;
+    const duration = 900;
+    const start = performance.now();
+    let raf = 0;
+
+    const tick = (now: number) => {
+      const t = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplay(Math.round(value * eased));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, value]);
+
+  const effectiveDisplay = value <= 0 ? 0 : display;
+  const formatted = pad ? String(effectiveDisplay).padStart(2, '0') : String(effectiveDisplay);
+
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.35 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      style={{
+        padding: '1.5rem 0',
+        borderLeft: '2px solid transparent',
+      }}
+    >
+      <div
+        className="editorial-display-heading"
+        style={{ fontSize: 'clamp(3.2rem, 5vw, 4.5rem)', color, marginBottom: '0.35rem' }}
+      >
+        {formatted}
+        {suffix}
+      </div>
+      <div className="editorial-metadata">{label}</div>
+    </motion.div>
+  );
+}
+
+const sectionReveal = {
+  initial: { opacity: 0, y: 20 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, amount: 0.15 },
+  transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const },
+};
+
 export default function LandingPageClient({
   stats,
   featuredProjects = [],
   teamMembers = [],
   recentEvents = [],
 }: PortfolioProps) {
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [windowDimensions, setWindowDimensions] = useState({ w: 1200, h: 800 });
 
   // Modal states
@@ -44,10 +108,15 @@ export default function LandingPageClient({
   // Interactive expanded expertise state
   const [expandedCategory, setExpandedCategory] = useState<number>(0);
 
+  // Scroll-linked timeline rail
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress: timelineProgress } = useScroll({
+    target: timelineRef,
+    offset: ['start 0.8', 'end 0.5'],
+  });
+  const railScaleY = useTransform(timelineProgress, [0, 1], [0, 1]);
+
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      setMousePos({ x: e.clientX, y: e.clientY });
-    };
     const handleResize = () => {
       setWindowDimensions({ w: window.innerWidth, h: window.innerHeight });
     };
@@ -60,12 +129,11 @@ export default function LandingPageClient({
       setQuoteModalOpen(true);
     };
 
-    setWindowDimensions({ w: window.innerWidth, h: window.innerHeight });
-    window.addEventListener('mousemove', handleMouseMove);
+    const initRaf = requestAnimationFrame(handleResize);
     window.addEventListener('resize', handleResize);
     window.addEventListener('open-quote-modal', handleOpenQuote);
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
+      cancelAnimationFrame(initRaf);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('open-quote-modal', handleOpenQuote);
     };
@@ -77,36 +145,42 @@ export default function LandingPageClient({
       title: 'WEB ENGINEERING',
       desc: 'High-performance Next.js 16 & React 19 web applications with SSR, edge caching, and atomic design systems.',
       tech: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'GraphQL'],
+      accent: '#EC170F',
     },
     {
       num: '02',
       title: 'AI & MACHINE LEARNING',
       desc: 'Autonomous agent frameworks, LLM integrations, fine-tuned Python pipelines, and predictive analytics tools.',
       tech: ['Python', 'PyTorch', 'OpenAI', 'LangChain', 'Vector DBs'],
+      accent: '#0B3B9B',
     },
     {
       num: '03',
       title: 'DATA & CLOUD SYSTEMS',
       desc: 'Scalable MongoDB document architectures, Mongoose ORM, microservices, and automated CI/CD pipelines.',
       tech: ['MongoDB', 'Docker', 'AWS', 'Redis', 'Node.js'],
+      accent: '#EC170F',
     },
     {
       num: '04',
       title: 'UI / UX & CREATIVE DIRECTION',
       desc: 'Editorial visual systems, motion design, micro-interactions, dark mode palettes, and responsive grid layouts.',
       tech: ['Figma', 'Framer Motion', 'Editorial Grid', 'Design Tokens'],
+      accent: '#0B3B9B',
     },
     {
       num: '05',
       title: 'APP DEVELOPMENT',
       desc: 'Cross-platform progressive web apps and mobile solutions built for speed, offline support, and security.',
       tech: ['PWA', 'React Native', 'REST API', 'JWT Security'],
+      accent: '#EC170F',
     },
     {
       num: '06',
       title: '3D WEBGL & INTERACTIVE',
       desc: 'Custom Three.js shaders, 3D particle fields, interactive canvas visuals, and scroll-driven WebGL experiences.',
       tech: ['Three.js', 'WebGL', 'GLSL Shaders', 'Canvas API'],
+      accent: '#0B3B9B',
     },
   ];
 
@@ -118,14 +192,13 @@ export default function LandingPageClient({
 
   return (
     <div style={{ minHeight: '100vh', position: 'relative', background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      
       {/* 3D WebGL AeroShards Background Layer */}
       <AeroShards
         backgroundColor="transparent"
         shardColor="#EC170F"
         accentColor="#0B3B9B"
         placement="full"
-        density={windowDimensions.w < 768 ? 0.6 : 1.2}
+        density={windowDimensions.w < 768 ? 0.55 : 1.15}
         shardSize={1.0}
         speed={0.8}
         spin={0.8}
@@ -137,16 +210,8 @@ export default function LandingPageClient({
       {/* Grid Overlay */}
       <div className="grid-bg" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }} />
 
-      {/* Mouse Aura */}
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          pointerEvents: 'none',
-          zIndex: 0,
-          background: `radial-gradient(700px circle at ${mousePos.x}px ${mousePos.y}px, rgba(236, 23, 15, 0.05), transparent 70%)`,
-        }}
-      />
+      {/* Next-Gen Liquid Ambient Auroras + GPU Spring Cursor Light */}
+      <LiquidAmbientField />
 
       {/* HERO SECTION */}
       <LiquidTextHero />
@@ -160,25 +225,24 @@ export default function LandingPageClient({
         style={{
           position: 'relative',
           zIndex: 1,
-          padding: '7rem 2rem',
+          padding: 'clamp(4rem, 7vw, 7rem) clamp(1.25rem, 3vw, 2rem)',
           maxWidth: '1320px',
           margin: '0 auto',
         }}
       >
-        <div style={{ marginBottom: '4rem' }}>
+        <motion.div {...sectionReveal} style={{ marginBottom: '3.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem' }}>
             <span className="editorial-section-number">01 — WORK</span>
             <span style={{ height: '1px', width: '50px', background: '#EC170F' }} />
           </div>
           <h2
             className="editorial-display-heading"
-            style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)' }}
+            style={{ fontSize: 'clamp(2.4rem, 6vw, 5rem)' }}
           >
             SELECTED <span style={{ color: '#EC170F' }}>PROJECTS.</span>
           </h2>
-        </div>
+        </motion.div>
 
-        {/* Latest Projects Asymmetric Editorial Showcase Component */}
         <LatestProjectsShowcase
           projects={featuredProjects}
           totalCount={stats?.projectsCount || 0}
@@ -186,7 +250,9 @@ export default function LandingPageClient({
         />
       </section>
 
-      <div className="editorial-hr" />
+      <div style={{ padding: '0 clamp(1.25rem, 3vw, 2rem)' }}>
+        <hr className="editorial-hr-constrained" />
+      </div>
 
       {/* 02 — TEAM / PEOPLE SECTION */}
       <section
@@ -194,19 +260,20 @@ export default function LandingPageClient({
         style={{
           position: 'relative',
           zIndex: 1,
-          padding: '6rem 2rem',
+          padding: 'clamp(4rem, 6vw, 6rem) clamp(1.25rem, 3vw, 2rem)',
           maxWidth: '1320px',
           margin: '0 auto',
         }}
       >
-        <div
+        <motion.div
+          {...sectionReveal}
           style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'flex-end',
             flexWrap: 'wrap',
             gap: '2rem',
-            marginBottom: '4rem',
+            marginBottom: '3.5rem',
           }}
         >
           <div>
@@ -216,7 +283,7 @@ export default function LandingPageClient({
             </div>
             <h2
               className="editorial-display-heading"
-              style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)' }}
+              style={{ fontSize: 'clamp(2.4rem, 6vw, 5rem)' }}
             >
               MEET THE <span style={{ color: '#EC170F' }}>TEAM.</span>
             </h2>
@@ -226,13 +293,14 @@ export default function LandingPageClient({
             <span>VIEW ALL ({stats?.membersCount || teamMembers.length})</span>
             <ArrowRight size={14} />
           </Link>
-        </div>
+        </motion.div>
 
-        {/* Team Carousel */}
         {teamMembers.length > 0 && <TeamCarousel members={teamMembers} />}
       </section>
 
-      <div className="editorial-hr" />
+      <div style={{ padding: '0 clamp(1.25rem, 3vw, 2rem)' }}>
+        <hr className="editorial-hr-constrained" />
+      </div>
 
       {/* 03 — EXPERTISE / TECHNOLOGY SECTION */}
       <section
@@ -240,12 +308,12 @@ export default function LandingPageClient({
         style={{
           position: 'relative',
           zIndex: 1,
-          padding: '6rem 2rem',
+          padding: 'clamp(4rem, 6vw, 6rem) clamp(1.25rem, 3vw, 2rem)',
           maxWidth: '1320px',
           margin: '0 auto',
         }}
       >
-        <div style={{ marginBottom: '4rem' }}>
+        <motion.div {...sectionReveal} style={{ marginBottom: '3.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem' }}>
             <span className="editorial-section-number">03 — EXPERTISE</span>
             <span style={{ height: '1px', width: '50px', background: '#EC170F' }} />
@@ -257,34 +325,68 @@ export default function LandingPageClient({
             WE BUILD WITH <br />
             <span style={{ color: '#EC170F' }}>TECHNOLOGY.</span>
           </h2>
-        </div>
+        </motion.div>
 
-        {/* Accordion / List of Editorial Tech Categories */}
+        {/* Animated Editorial Accordion */}
         <div style={{ borderTop: '1px solid var(--border-subtle)' }}>
           {expertiseCategories.map((cat, idx) => {
             const isExpanded = expandedCategory === idx;
             return (
               <div
                 key={cat.num}
-                onClick={() => setExpandedCategory(isExpanded ? -1 : idx)}
                 style={{
+                  position: 'relative',
                   borderBottom: '1px solid var(--border-subtle)',
-                  padding: '2rem 1rem',
-                  cursor: 'pointer',
-                  transition: 'background 0.2s',
-                  background: isExpanded ? 'rgba(236, 23, 15, 0.04)' : 'transparent',
+                  background: isExpanded ? 'var(--accent-primary-soft)' : 'transparent',
+                  transition: 'background 0.25s ease',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-                    <span className="editorial-section-number" style={{ fontSize: '1.1rem' }}>
+                {/* Left active geometric accent bar */}
+                <motion.span
+                  aria-hidden="true"
+                  initial={false}
+                  animate={{ scaleY: isExpanded ? 1 : 0, opacity: isExpanded ? 1 : 0 }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: '3px',
+                    transformOrigin: 'top',
+                    background: cat.accent,
+                  }}
+                />
+
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  onClick={() => setExpandedCategory(isExpanded ? -1 : idx)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '1rem',
+                    padding: 'clamp(1.25rem, 3vw, 2rem) clamp(0.75rem, 2vw, 1.5rem)',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(1rem, 3vw, 2rem)', minWidth: 0 }}>
+                    <span
+                      className="editorial-section-number"
+                      style={{ fontSize: '1rem', color: isExpanded ? cat.accent : 'var(--text-muted)', transition: 'color 0.2s' }}
+                    >
                       {cat.num}
                     </span>
                     <h3
                       className="editorial-display-heading"
                       style={{
-                        fontSize: 'clamp(1.4rem, 3vw, 2.4rem)',
-                        color: isExpanded ? '#EC170F' : 'var(--text-primary)',
+                        fontSize: 'clamp(1.25rem, 3vw, 2.3rem)',
+                        color: isExpanded ? cat.accent : 'var(--text-primary)',
                         transition: 'color 0.2s',
                       }}
                     >
@@ -292,109 +394,181 @@ export default function LandingPageClient({
                     </h3>
                   </div>
 
-                  <span className="editorial-metadata" style={{ color: isExpanded ? '#EC170F' : 'var(--text-muted)' }}>
-                    {isExpanded ? '[ COLLAPSE - ]' : '[ EXPAND + ]'}
-                  </span>
-                </div>
-
-                {/* Expanded Details */}
-                {isExpanded && (
-                  <div
-                    className="animate-fade-in-up"
+                  <span
+                    className="editorial-metadata"
                     style={{
-                      marginTop: '1.5rem',
-                      paddingLeft: '3.5rem',
-                      maxWidth: '850px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      color: isExpanded ? cat.accent : 'var(--text-muted)',
+                      flexShrink: 0,
                     }}
                   >
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', lineHeight: 1.7, marginBottom: '1.5rem' }}>
-                      {cat.desc}
-                    </p>
+                    {isExpanded ? <Minus size={14} /> : <Plus size={14} />}
+                    <span className="hidden sm:inline">{isExpanded ? 'COLLAPSE' : 'EXPAND'}</span>
+                  </span>
+                </button>
 
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                      {cat.tech.map((t) => (
-                        <span
-                          key={t}
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                      style={{ overflow: 'hidden' }}
+                    >
+                      <div
+                        style={{
+                          padding: '0 clamp(0.75rem, 2vw, 1.5rem) 2rem clamp(0.75rem, 5vw, 4.5rem)',
+                          display: 'grid',
+                          gridTemplateColumns: 'minmax(0, 1fr) auto',
+                          gap: '2rem',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <div style={{ maxWidth: '820px' }}>
+                          <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', lineHeight: 1.75, marginBottom: '1.5rem' }}>
+                            {cat.desc}
+                          </p>
+
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                            {cat.tech.map((t) => (
+                              <span
+                                key={t}
+                                className="editorial-chip"
+                                style={{ borderColor: `${cat.accent}44` }}
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Subtle animated geometric liquid emblem */}
+                        <motion.div
+                          aria-hidden="true"
+                          className="hidden md:flex"
+                          initial={{ opacity: 0, scale: 0.7, rotate: -20 }}
+                          animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                           style={{
-                            fontFamily: 'JetBrains Mono, monospace',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            padding: '6px 14px',
-                            background: 'rgba(255, 255, 255, 0.05)',
-                            border: '1px solid var(--border-subtle)',
-                            color: 'var(--text-primary)',
+                            width: '88px',
+                            height: '88px',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            position: 'relative',
+                            flexShrink: 0,
                           }}
                         >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                          <motion.div
+                            animate={{ rotate: 360 }}
+                            transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
+                            style={{
+                              position: 'absolute',
+                              inset: 0,
+                              borderRadius: '32% 68% 60% 40% / 44% 38% 62% 56%',
+                              border: `1.5px solid ${cat.accent}`,
+                              opacity: 0.55,
+                              boxShadow: `0 0 24px ${cat.accent}35`,
+                            }}
+                          />
+                          <motion.div
+                            animate={{ rotate: -360 }}
+                            transition={{ duration: 14, repeat: Infinity, ease: 'linear' }}
+                            style={{
+                              position: 'absolute',
+                              inset: '14px',
+                              borderRadius: '58% 42% 36% 64% / 52% 60% 40% 48%',
+                              border: `1px solid ${cat.accent === '#EC170F' ? '#0B3B9B' : '#EC170F'}`,
+                              opacity: 0.65,
+                            }}
+                          />
+                          <span
+                            style={{
+                              fontFamily: 'JetBrains Mono, monospace',
+                              fontSize: '0.78rem',
+                              fontWeight: 800,
+                              color: cat.accent,
+                            }}
+                          >
+                            {cat.num}
+                          </span>
+                        </motion.div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             );
           })}
         </div>
       </section>
 
-      <div className="editorial-hr" />
-
       {/* 04 — EVENTS & HACKATHONS SECTION */}
       {recentEvents.length > 0 && (
-        <section
-          id="events"
-          style={{
-            position: 'relative',
-            zIndex: 1,
-            padding: '6rem 2rem',
-            maxWidth: '1320px',
-            margin: '0 auto',
-          }}
-        >
-          <div
+        <>
+          <div style={{ padding: '0 clamp(1.25rem, 3vw, 2rem)' }}>
+            <hr className="editorial-hr-constrained" />
+          </div>
+          <section
+            id="events"
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-end',
-              flexWrap: 'wrap',
-              gap: '2rem',
-              marginBottom: '4rem',
+              position: 'relative',
+              zIndex: 1,
+              padding: 'clamp(4rem, 6vw, 6rem) clamp(1.25rem, 3vw, 2rem)',
+              maxWidth: '1320px',
+              margin: '0 auto',
             }}
           >
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem' }}>
-                <span className="editorial-section-number">04 — EVENTS</span>
-                <span style={{ height: '1px', width: '50px', background: '#EC170F' }} />
+            <motion.div
+              {...sectionReveal}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-end',
+                flexWrap: 'wrap',
+                gap: '2rem',
+                marginBottom: '3.5rem',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem' }}>
+                  <span className="editorial-section-number">04 — EVENTS</span>
+                  <span style={{ height: '1px', width: '50px', background: '#EC170F' }} />
+                </div>
+                <h2
+                  className="editorial-display-heading"
+                  style={{ fontSize: 'clamp(2.4rem, 6vw, 5rem)' }}
+                >
+                  WHERE WE <span style={{ color: '#EC170F' }}>COMPETE.</span>
+                </h2>
               </div>
-              <h2
-                className="editorial-display-heading"
-                style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)' }}
-              >
-                WHERE WE <span style={{ color: '#EC170F' }}>COMPETE.</span>
-              </h2>
+
+              <Link href="/events" className="editorial-btn-secondary">
+                <span>ALL ACHIEVEMENTS</span>
+                <ArrowRight size={14} />
+              </Link>
+            </motion.div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+                gap: '1.75rem',
+              }}
+            >
+              {recentEvents.map((event) => (
+                <EventCard key={event._id} event={event} />
+              ))}
             </div>
-
-            <Link href="/events" className="editorial-btn-secondary">
-              <span>ALL ACHIEVEMENTS</span>
-              <ArrowRight size={14} />
-            </Link>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-              gap: '2rem',
-            }}
-          >
-            {recentEvents.map((event) => (
-              <EventCard key={event._id} event={event} />
-            ))}
-          </div>
-        </section>
+          </section>
+        </>
       )}
 
-      <div className="editorial-hr" />
+      <div style={{ padding: '0 clamp(1.25rem, 3vw, 2rem)' }}>
+        <hr className="editorial-hr-constrained" />
+      </div>
 
       {/* 05 — ABOUT & STATISTICS SECTION */}
       <section
@@ -402,12 +576,12 @@ export default function LandingPageClient({
         style={{
           position: 'relative',
           zIndex: 1,
-          padding: '6rem 2rem',
+          padding: 'clamp(4rem, 6vw, 6rem) clamp(1.25rem, 3vw, 2rem)',
           maxWidth: '1320px',
           margin: '0 auto',
         }}
       >
-        <div style={{ marginBottom: '4rem' }}>
+        <motion.div {...sectionReveal} style={{ marginBottom: '3.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem' }}>
             <span className="editorial-section-number">05 — ABOUT</span>
             <span style={{ height: '1px', width: '50px', background: '#EC170F' }} />
@@ -415,127 +589,140 @@ export default function LandingPageClient({
 
           <h2
             className="editorial-display-heading"
-            style={{ fontSize: 'clamp(2.5rem, 6.5vw, 5.5rem)', maxWidth: '1100px', marginBottom: '2.5rem' }}
+            style={{ fontSize: 'clamp(2.3rem, 6.5vw, 5.4rem)', maxWidth: '1100px', marginBottom: '2rem' }}
           >
-            WE DON&apos;T JUST USE TECHNOLOGY. <br />
-            <span style={{ color: '#EC170F' }}>WE BUILD WITH IT.</span>
+            <span className="metallic-text">WE DON&apos;T JUST USE TECHNOLOGY.</span> <br />
+            <span style={{ color: '#EC170F', textShadow: '0 0 36px rgba(236,23,15,0.28)' }}>WE BUILD WITH IT.</span>
           </h2>
 
           <p
             style={{
               color: 'var(--text-secondary)',
-              fontSize: '1.15rem',
+              fontSize: 'clamp(1rem, 1.8vw, 1.15rem)',
               lineHeight: 1.8,
               maxWidth: '820px',
             }}
           >
             Tech Team is an elite student engineering collective dedicated to designing and building production-grade digital products, full-stack applications, and competitive AI systems. We bridge the gap between creative visual design and complex software architecture.
           </p>
-        </div>
+        </motion.div>
 
-        {/* Statistics Editorial Grid */}
+        {/* Animated Statistics Grid */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-            gap: '2rem',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: '1.5rem 2rem',
             borderTop: '1px solid var(--border-subtle)',
-            paddingTop: '3rem',
+            paddingTop: '1.5rem',
           }}
         >
-          <div>
-            <div
-              className="editorial-display-heading"
-              style={{ fontSize: '4.5rem', color: '#EC170F', marginBottom: '0.2rem' }}
-            >
-              {stats?.projectsCount || 0}+
-            </div>
-            <div className="editorial-metadata">PROJECTS SHIPPED</div>
-          </div>
-
-          <div>
-            <div
-              className="editorial-display-heading"
-              style={{ fontSize: '4.5rem', color: 'var(--text-primary)', marginBottom: '0.2rem' }}
-            >
-              {stats?.membersCount || 0}
-            </div>
-            <div className="editorial-metadata">CORE ENGINEERS</div>
-          </div>
-
-          <div>
-            <div
-              className="editorial-display-heading"
-              style={{ fontSize: '4.5rem', color: '#0B3B9B', marginBottom: '0.2rem' }}
-            >
-              {stats?.eventsCount || 0}+
-            </div>
-            <div className="editorial-metadata">EVENTS & HACKATHONS</div>
-          </div>
-
-          <div>
-            <div
-              className="editorial-display-heading"
-              style={{ fontSize: '4.5rem', color: '#EC170F', marginBottom: '0.2rem' }}
-            >
-              05+
-            </div>
-            <div className="editorial-metadata">NATIONAL AWARDS</div>
-          </div>
+          <AnimatedStat value={stats?.projectsCount || 0} suffix="+" color="#EC170F" label="PROJECTS SHIPPED" />
+          <AnimatedStat value={stats?.membersCount || 0} pad color="var(--text-primary)" label="CORE ENGINEERS" />
+          <AnimatedStat value={stats?.eventsCount || 0} suffix="+" color="#0B3B9B" label="EVENTS & HACKATHONS" />
+          <AnimatedStat value={5} pad suffix="+" color="#EC170F" label="NATIONAL AWARDS" />
         </div>
       </section>
 
-      <div className="editorial-hr" />
+      <div style={{ padding: '0 clamp(1.25rem, 3vw, 2rem)' }}>
+        <hr className="editorial-hr-constrained" />
+      </div>
 
-      {/* 06 — ACHIEVEMENTS TIMELINE SECTION */}
+      {/* 06 — MILESTONES SCROLL TIMELINE SECTION */}
       <section
+        id="milestones"
         style={{
           position: 'relative',
           zIndex: 1,
-          padding: '6rem 2rem',
+          padding: 'clamp(4rem, 6vw, 6rem) clamp(1.25rem, 3vw, 2rem)',
           maxWidth: '1320px',
           margin: '0 auto',
         }}
       >
-        <div style={{ marginBottom: '4rem' }}>
+        <motion.div {...sectionReveal} style={{ marginBottom: '3.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem' }}>
             <span className="editorial-section-number">06 — TIMELINE</span>
             <span style={{ height: '1px', width: '50px', background: '#EC170F' }} />
           </div>
           <h2
             className="editorial-display-heading"
-            style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)' }}
+            style={{ fontSize: 'clamp(2.4rem, 6vw, 5rem)' }}
           >
             OUR <span style={{ color: '#EC170F' }}>MILESTONES.</span>
           </h2>
-        </div>
+        </motion.div>
 
-        <div style={{ borderTop: '1px solid var(--border-subtle)' }}>
-          {timelineMilestones.map((m) => (
-            <div
-              key={m.year}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '140px 1fr',
-                gap: '2rem',
-                padding: '2.5rem 0',
-                borderBottom: '1px solid var(--border-subtle)',
-                alignItems: 'flex-start',
-              }}
-            >
-              <div className="editorial-display-heading" style={{ fontSize: '2.8rem', color: '#EC170F' }}>
-                {m.year}
-              </div>
-              <div>
-                <h3 className="editorial-display-heading" style={{ fontSize: '1.4rem', marginBottom: '0.5rem' }}>
-                  {m.title}
-                </h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.7, margin: 0 }}>
-                  {m.desc}
-                </p>
-              </div>
-            </div>
-          ))}
+        <div ref={timelineRef} style={{ position: 'relative', paddingLeft: '28px' }}>
+          {/* Base rail */}
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '6px',
+              top: '16px',
+              bottom: '16px',
+              width: '1px',
+              background: 'var(--border-subtle)',
+            }}
+          />
+          {/* Scroll-driven active red progress rail */}
+          <motion.span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '5px',
+              top: '16px',
+              bottom: '16px',
+              width: '3px',
+              transformOrigin: 'top',
+              scaleY: railScaleY,
+              background: 'linear-gradient(180deg, #EC170F 0%, #0B3B9B 100%)',
+              boxShadow: '0 0 14px rgba(236, 23, 15, 0.45)',
+            }}
+          />
+
+          <div style={{ borderTop: '1px solid var(--border-subtle)' }}>
+            {timelineMilestones.map((m, idx) => (
+              <motion.div
+                key={m.year}
+                initial={{ opacity: 0, x: -16 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, amount: 0.35 }}
+                transition={{ duration: 0.48, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                className="timeline-row"
+                style={{
+                  position: 'relative',
+                  padding: '2.25rem 0',
+                  borderBottom: '1px solid var(--border-subtle)',
+                }}
+              >
+                {/* Node dot */}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: '-26px',
+                    top: '2.85rem',
+                    width: '9px',
+                    height: '9px',
+                    background: idx === 1 ? '#0B3B9B' : '#EC170F',
+                    boxShadow: `0 0 12px ${idx === 1 ? 'rgba(11,59,155,0.6)' : 'rgba(236,23,15,0.65)'}`,
+                  }}
+                />
+                <div className="editorial-display-heading" style={{ fontSize: 'clamp(2.2rem, 4vw, 2.9rem)', color: idx === 1 ? '#0B3B9B' : '#EC170F' }}>
+                  {m.year}
+                </div>
+                <div>
+                  <h3 className="editorial-display-heading" style={{ fontSize: 'clamp(1.15rem, 2.4vw, 1.5rem)', marginBottom: '0.5rem' }}>
+                    {m.title}
+                  </h3>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.7, margin: 0, maxWidth: '680px' }}>
+                    {m.desc}
+                  </p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
         </div>
       </section>
 

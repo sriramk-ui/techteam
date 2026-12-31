@@ -7,6 +7,7 @@ import {
   Loader2, Plus, AlertTriangle, Lock
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { VaultEditorSkeleton } from '@/components/atoms/Skeleton';
 
 interface VaultEditorProps {
   projectId: string;
@@ -15,9 +16,9 @@ interface VaultEditorProps {
 }
 
 const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '12px 16px', borderRadius: '10px',
-  background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.1)',
-  color: 'var(--text-primary)', fontSize: '0.875rem', outline: 'none', 
+  width: '100%', padding: '11px 14px', borderRadius: '2px',
+  background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)',
+  color: 'var(--text-primary)', fontSize: '0.85rem', outline: 'none', 
   fontFamily: 'JetBrains Mono, monospace', transition: 'all 0.2s ease',
 };
 
@@ -113,11 +114,12 @@ export default function VaultEditor({ projectId, projectTitle, onClose }: VaultE
         animate={{ scale: 1, opacity: 1, y: 0 }}
         className="glass-strong" 
         style={{ 
-          width: '100%', maxWidth: '720px', borderRadius: '24px', 
-          padding: '2.5rem', maxHeight: '90vh', overflowY: 'auto',
-          border: '1px solid rgba(239,68,68,0.2)',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 50px rgba(239,68,68,0.1)',
-          background: 'rgba(15, 15, 15, 0.85)'
+          width: '100%', maxWidth: '720px', borderRadius: '2px', 
+          padding: '2.25rem', maxHeight: '90vh', overflowY: 'auto',
+          border: '1px solid #EC170F',
+          boxShadow: '0 25px 60px rgba(0, 0, 0, 0.48)',
+          background: 'var(--bg-card)',
+          color: 'var(--text-primary)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '2rem' }}>
@@ -134,9 +136,10 @@ export default function VaultEditor({ projectId, projectTitle, onClose }: VaultE
           </div>
           <button 
             onClick={onClose} 
+            aria-label="Close vault editor"
             style={{ 
-              background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', 
-              borderRadius: '10px', cursor: 'pointer', color: 'var(--text-muted)',
+              background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', 
+              borderRadius: '2px', cursor: 'pointer', color: 'var(--text-muted)',
               width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center',
               transition: 'all 0.2s'
             }}
@@ -146,10 +149,7 @@ export default function VaultEditor({ projectId, projectTitle, onClose }: VaultE
         </div>
 
         {loading ? (
-          <div style={{ padding: '4rem 0', textAlign: 'center' }}>
-            <Loader2 size={32} className="animate-spin" color="#ef4444" style={{ margin: '0 auto', opacity: 0.8 }} />
-            <p style={{ marginTop: '1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Decrypting vault data...</p>
-          </div>
+          <VaultEditorSkeleton />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             {error && (
@@ -246,11 +246,11 @@ export default function VaultEditor({ projectId, projectTitle, onClose }: VaultE
                 whileTap={{ scale: 0.99 }}
                 onClick={addRow}
                 style={{ 
-                  marginTop: '8px', padding: '14px', borderRadius: '12px', 
-                  border: '1px dashed rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.02)',
-                  color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 600, 
+                  marginTop: '8px', padding: '12px', borderRadius: '2px', 
+                  border: '1px dashed var(--border-default)', background: 'var(--bg-elevated)',
+                  color: 'var(--text-secondary)', fontSize: '0.78rem', fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, 
                   cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                  transition: 'all 0.2s'
+                  transition: 'all 0.2s', textTransform: 'uppercase',
                 }}
               >
                 <Plus size={16} /> Add New Credential
@@ -259,33 +259,27 @@ export default function VaultEditor({ projectId, projectTitle, onClose }: VaultE
 
             <div style={{ 
               display: 'flex', gap: '12px', justifyContent: 'flex-end', 
-              marginTop: '1.5rem', paddingTop: '2rem', borderTop: '1px solid rgba(255,255,255,0.05)' 
+              marginTop: '1.5rem', paddingTop: '1.75rem', borderTop: '1px solid var(--border-subtle)' 
             }}>
               <button 
                 onClick={onClose} 
-                style={{ 
-                  padding: '12px 24px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', 
-                  background: 'transparent', color: 'var(--text-secondary)', fontSize: '0.9rem', 
-                  fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s'
-                }}
+                className="editorial-btn-secondary"
+                style={{ padding: '10px 20px', fontSize: '0.78rem' }}
               >
                 Cancel
               </button>
               <button 
                 onClick={handleSave} 
                 disabled={saving} 
+                className="editorial-btn-primary"
                 style={{
-                  padding: '12px 28px', borderRadius: '12px', border: 'none',
-                  background: 'linear-gradient(135deg, #ef4444, #b91c1c)',
-                  color: 'white', fontSize: '0.9rem', fontWeight: 700,
+                  padding: '10px 24px', fontSize: '0.78rem',
+                  opacity: saving ? 0.65 : 1,
                   cursor: saving ? 'not-allowed' : 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '10px',
-                  boxShadow: '0 10px 20px -5px rgba(239,68,68,0.3)',
-                  transition: 'all 0.2s'
                 }}
               >
-                {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
-                {saving ? 'Encrypting & Saving...' : 'Securely Save Vault'}
+                {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                {saving ? 'Encrypting...' : 'Securely Save Vault'}
               </button>
             </div>
           </div>

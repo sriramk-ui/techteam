@@ -5,8 +5,12 @@ import { useAuth } from '@/context/AuthContext';
 import ProjectCard, { getProjectCoverSrc } from '@/components/molecules/ProjectCard';
 import VaultEditor from '@/components/organisms/VaultEditor';
 import {
-  Plus, X, FolderGit2, Save, Trash2, Edit2, Upload, ImageIcon,
+  Plus, X, FolderGit2, Save, Trash2, Edit2, Upload, ImageIcon, Check,
 } from 'lucide-react';
+import { ProjectGridSkeleton } from '@/components/atoms/Skeleton';
+import HoldToConfirmButton from '@/components/atoms/HoldToConfirmButton';
+import { SelectionStackDock, StackedMemberSelector } from '@/components/molecules/SelectionStack';
+import { useToast } from '@/context/ToastContext';
 
 interface Project {
   _id: string;
@@ -48,6 +52,7 @@ const inputStyle: React.CSSProperties = {
 
 export default function ProjectsManagerPage() {
   const { token, isAdmin } = useAuth();
+  const { showToast } = useToast();
   const [projects, setProjects] = useState<Project[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,6 +63,7 @@ export default function ProjectsManagerPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState('');
   const [activeVaultProject, setActiveVaultProject] = useState<{ id: string; title: string } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
@@ -135,15 +141,36 @@ export default function ProjectsManagerPage() {
       const data = await res.json();
       if (!res.ok) { setError(data.message || 'Error saving project'); return; }
       setShowModal(false);
+      showToast(editTarget ? 'Project updated.' : 'Project created.', 'success');
       fetchProjects();
     } catch { setError('Network error.'); }
     finally { setSaving(false); }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Delete this project? This cannot be undone.')) return;
-    await fetch(`/api/projects/${id}`, { method: 'DELETE', headers });
+    const res = await fetch(`/api/projects/${id}`, { method: 'DELETE', headers });
+    setSelectedIds((prev) => prev.filter((item) => item !== id));
+    showToast(res.ok ? 'Project deleted.' : 'Failed to delete project.', res.ok ? 'success' : 'error');
     fetchProjects();
+  }
+
+  async function handleBulkDelete() {
+    const results = await Promise.all(
+      selectedIds.map((id) => fetch(`/api/projects/${id}`, { method: 'DELETE', headers }))
+    );
+    const failed = results.filter((r) => !r.ok).length;
+    setSelectedIds([]);
+    showToast(
+      failed === 0
+        ? `Deleted ${results.length} project(s).`
+        : `Deleted ${results.length - failed}, ${failed} failed.`,
+      failed === 0 ? 'success' : 'error'
+    );
+    fetchProjects();
+  }
+
+  function toggleStackSelect(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   }
 
   function toggleMember(id: string) {
@@ -167,43 +194,65 @@ export default function ProjectsManagerPage() {
           <button
             id="create-project-btn"
             onClick={openCreate}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px',
-              padding: '10px 20px', borderRadius: '10px', border: 'none',
-              background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)',
-              color: 'white', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer',
-              boxShadow: '0 0 20px rgba(139,92,246,0.3)',
-            }}
+            className="editorial-btn-primary"
+            style={{ padding: '10px 20px', fontSize: '0.78rem' }}
           >
-            <Plus size={16} /> New Project
+            <Plus size={15} /> New Project
           </button>
         )}
       </div>
 
       {/* Grid */}
       {loading ? (
-        <p style={{ color: 'var(--text-muted)' }}>Loading projects...</p>
+        <ProjectGridSkeleton count={4} />
       ) : projects.length > 0 ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
-          {projects.map((proj) => (
-            <div key={proj._id} style={{ position: 'relative' }}>
-              <ProjectCard 
-                project={proj} 
-                showVisibility 
-                onVaultClick={() => setActiveVaultProject({ id: proj._id, title: proj.title })}
-              />
-              {isAdmin && (
-                <div style={{ display: 'flex', gap: '6px', position: 'absolute', top: '12px', right: '12px' }}>
-                  <button onClick={() => openEdit(proj)} style={{ width: '28px', height: '28px', borderRadius: '6px', border: 'none', background: 'rgba(139,92,246,0.15)', color: '#a78bfa', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Edit2 size={12} />
-                  </button>
-                  <button onClick={() => handleDelete(proj._id)} style={{ width: '28px', height: '28px', borderRadius: '6px', border: 'none', background: 'rgba(239,68,68,0.12)', color: '#fca5a5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Trash2 size={12} />
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
+          {projects.map((proj) => {
+            const isSelected = selectedIds.includes(proj._id);
+            return (
+              <div key={proj._id} style={{ position: 'relative' }}>
+                <ProjectCard 
+                  project={proj} 
+                  showVisibility 
+                  isSelected={isSelected}
+                  onVaultClick={() => setActiveVaultProject({ id: proj._id, title: proj.title })}
+                />
+                {isAdmin && (
+                  <div style={{ display: 'flex', gap: '6px', position: 'absolute', top: '12px', right: '12px', zIndex: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => toggleStackSelect(proj._id)}
+                      title={isSelected ? 'Remove from selection stack' : 'Add to selection stack'}
+                      aria-label={isSelected ? 'Remove from selection stack' : 'Add to selection stack'}
+                      style={{
+                        width: '28px', height: '28px', borderRadius: '7px',
+                        border: `1px solid ${isSelected ? '#EC170F' : 'rgba(255,255,255,0.22)'}`,
+                        background: isSelected ? '#EC170F' : 'rgba(7,6,14,0.75)',
+                        color: '#FFFFFF', cursor: 'pointer',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      }}
+                    >
+                      {isSelected ? <Check size={13} /> : <span style={{ width: '10px', height: '10px', borderRadius: '2px', border: '1.5px solid currentColor' }} />}
+                    </button>
+                    <button onClick={() => openEdit(proj)} style={{ width: '28px', height: '28px', borderRadius: '7px', border: '1px solid rgba(139,92,246,0.35)', background: 'rgba(139,92,246,0.2)', color: '#c4b5fd', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Edit project">
+                      <Edit2 size={12} />
+                    </button>
+                    <HoldToConfirmButton
+                      variant="icon"
+                      size={28}
+                      title="Hold to delete project"
+                      ariaLabel={`Hold to delete ${proj.title}`}
+                      onConfirm={() => handleDelete(proj._id)}
+                      bg="rgba(239,68,68,0.18)"
+                      borderColor="rgba(239,68,68,0.4)"
+                      color="#fca5a5"
+                      icon={<Trash2 size={12} />}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div style={{ textAlign: 'center', padding: '5rem 0', color: 'var(--text-muted)' }}>
@@ -339,21 +388,12 @@ export default function ProjectsManagerPage() {
               {members.length > 0 && (
                 <div>
                   <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px' }}>Assign Members</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {members.map(m => {
-                      const selected = form.assignedMembers.includes(m._id);
-                      return (
-                        <button key={m._id} onClick={() => toggleMember(m._id)} style={{
-                          padding: '4px 12px', borderRadius: '20px', fontSize: '0.8rem', fontWeight: 500,
-                          border: `1px solid ${selected ? 'rgba(139,92,246,0.5)' : 'var(--border-subtle)'}`,
-                          background: selected ? 'rgba(139,92,246,0.15)' : 'rgba(255,255,255,0.04)',
-                          color: selected ? '#c4b5fd' : 'var(--text-muted)', cursor: 'pointer',
-                        }}>
-                          {m.name}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <StackedMemberSelector
+                    members={members}
+                    selectedIds={form.assignedMembers}
+                    onToggle={toggleMember}
+                    accent="#8b5cf6"
+                  />
                 </div>
               )}
 
@@ -365,12 +405,11 @@ export default function ProjectsManagerPage() {
                   id="proj-save-btn"
                   onClick={handleSave}
                   disabled={saving}
+                  className="editorial-btn-primary"
                   style={{
-                    padding: '10px 20px', borderRadius: '8px', border: 'none',
-                    background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)',
-                    color: 'white', fontSize: '0.875rem', fontWeight: 700,
+                    padding: '10px 20px', fontSize: '0.78rem',
+                    opacity: saving ? 0.65 : 1,
                     cursor: saving ? 'not-allowed' : 'pointer',
-                    display: 'flex', alignItems: 'center', gap: '6px',
                   }}
                 >
                   <Save size={14} /> {saving ? 'Saving...' : 'Save Project'}
@@ -387,6 +426,26 @@ export default function ProjectsManagerPage() {
           projectId={activeVaultProject.id}
           projectTitle={activeVaultProject.title}
           onClose={() => setActiveVaultProject(null)}
+        />
+      )}
+
+      {/* Floating Selection Stack Dock for Admin Bulk Actions */}
+      {isAdmin && (
+        <SelectionStackDock
+          items={selectedIds
+            .map((id) => projects.find((p) => p._id === id))
+            .filter(Boolean)
+            .map((p) => ({
+              id: p!._id,
+              title: p!.title,
+              subtitle: `${p!.status} · ${p!.visibility}`,
+              accent: p!.status === 'Completed' ? '#06b6d4' : p!.status === 'Active' ? '#10b981' : '#f59e0b',
+            }))}
+          onRemove={toggleStackSelect}
+          onClear={() => setSelectedIds([])}
+          onBulkDelete={handleBulkDelete}
+          deleteLabel="Hold to Delete"
+          unitLabel="projects"
         />
       )}
     </div>

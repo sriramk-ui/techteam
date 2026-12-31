@@ -28,7 +28,8 @@ export default function TechStackTicker() {
         zIndex: 1,
         borderTop: '1px solid var(--border-subtle)',
         borderBottom: '1px solid var(--border-subtle)',
-        background: 'rgba(7, 6, 14, 0.6)',
+        background: 'var(--bg-ticker)',
+        backdropFilter: 'blur(12px)',
       }}
     >
       {/* Edge Gradients */}

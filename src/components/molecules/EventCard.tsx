@@ -1,6 +1,6 @@
 'use client';
 
-import { Trophy, Calendar, Users, ArrowUpRight } from 'lucide-react';
+import { Trophy, Users, ArrowUpRight } from 'lucide-react';
 
 interface EventCardProps {
   event: {

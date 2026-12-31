@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { X, Send, CheckCircle, Sparkles, Loader2, DollarSign, Briefcase } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { X, Send, CheckCircle, Loader2 } from 'lucide-react';
 
 interface QuoteModalProps {
   isOpen: boolean;
@@ -25,6 +25,15 @@ export default function QuoteModal({ isOpen, onClose, initialService }: QuoteMod
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -83,9 +92,9 @@ export default function QuoteModal({ isOpen, onClose, initialService }: QuoteMod
         onClick={(e) => e.stopPropagation()}
         style={{
           borderRadius: '2px',
-          padding: '2.5rem',
+          padding: 'clamp(1.5rem, 3vw, 2rem)',
           width: '100%',
-          maxWidth: '560px',
+          maxWidth: '540px',
           maxHeight: '90vh',
           overflowY: 'auto',
           border: '1px solid #EC170F',
@@ -98,7 +107,9 @@ export default function QuoteModal({ isOpen, onClose, initialService }: QuoteMod
       >
         {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Close inquiry modal"
           style={{
             position: 'absolute', top: '1.5rem', right: '1.5rem',
             background: 'transparent', border: '1px solid var(--border-subtle)',
@@ -156,7 +167,7 @@ export default function QuoteModal({ isOpen, onClose, initialService }: QuoteMod
               </div>
             )}
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
               <div>
                 <label className="editorial-metadata" style={{ display: 'block', marginBottom: '6px', color: '#EC170F' }}>
                   FULL NAME *
@@ -206,7 +217,7 @@ export default function QuoteModal({ isOpen, onClose, initialService }: QuoteMod
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="DESCRIBE YOUR VISION, REQUIRMENTS, OR REFERENCES..."
+                  placeholder="DESCRIBE YOUR VISION, REQUIREMENTS, OR REFERENCES..."
                   style={{ ...inputStyle, resize: 'vertical' }}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}

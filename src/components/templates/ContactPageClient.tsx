@@ -65,13 +65,13 @@ export default function ContactPageClient() {
   };
 
   return (
-    <div style={{ minHeight: '85vh', position: 'relative', background: 'var(--bg-base)', paddingBottom: '6rem' }}>
-      <div style={{ maxWidth: '1320px', margin: '0 auto', padding: '5rem 2rem 2rem', position: 'relative', zIndex: 1 }}>
+    <div style={{ minHeight: '85vh', position: 'relative', background: 'var(--bg-base)', paddingBottom: '7.5rem' }}>
+      <div style={{ maxWidth: '1320px', margin: '0 auto', padding: 'clamp(3rem, 6vw, 5rem) clamp(1rem, 3vw, 2rem) 2rem', position: 'relative', zIndex: 1 }}>
         
         {/* Header */}
         <div style={{ marginBottom: '4rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem' }}>
-            <span className="editorial-section-number">06 — CONTACT</span>
+            <span className="editorial-section-number">07 — CONTACT</span>
             <span style={{ height: '1px', width: '50px', background: '#EC170F' }} />
             <span className="editorial-metadata">[STUDIO INQUIRIES]</span>
           </div>
@@ -225,7 +225,7 @@ export default function ContactPageClient() {
           {/* Right Column: Interactive Form */}
           <div
             style={{
-              padding: '2.5rem',
+              padding: 'clamp(1.25rem, 3vw, 2.5rem)',
               border: '1px solid var(--border-subtle)',
               background: 'var(--bg-card)',
             }}

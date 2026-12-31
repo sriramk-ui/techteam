@@ -14,7 +14,8 @@ export const revalidate = 0;
 
 async function getPublicEvents() {
   try {
-    await connectToDatabase();
+    const conn = await connectToDatabase();
+    if (!conn) return [];
     const events = await Event.find({}).sort({ date: -1 }).lean();
     return JSON.parse(JSON.stringify(events));
   } catch (error) {
@@ -60,8 +61,8 @@ export default async function EventsPage() {
             ))}
           </div>
         ) : (
-          <div style={{ textAlign: 'center', padding: '6rem 0', color: 'var(--text-muted)' }}>
-            <Trophy size={40} style={{ marginBottom: '1rem', opacity: 0.3 }} />
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '6rem 1rem', color: 'var(--text-muted)' }}>
+            <Trophy size={40} style={{ margin: '0 auto 1rem', opacity: 0.35 }} />
             <p style={{ fontFamily: 'JetBrains Mono, monospace' }}>NO EVENTS RECORDED YET</p>
           </div>
         )}

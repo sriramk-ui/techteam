@@ -9,7 +9,15 @@ export const revalidate = 0;
 
 async function getPortfolioData() {
   try {
-    await connectToDatabase();
+    const conn = await connectToDatabase();
+    if (!conn) {
+      return {
+        stats: { projectsCount: 0, eventsCount: 0, membersCount: 0 },
+        featuredProjects: [],
+        teamMembers: [],
+        recentEvents: [],
+      };
+    }
     
     // Fetch stats
     const projectsCount = await Project.countDocuments({ visibility: 'public' });
